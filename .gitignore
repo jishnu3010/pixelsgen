@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+generated/*
+!generated/.gitkeep
+uploads/*
+!uploads/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
