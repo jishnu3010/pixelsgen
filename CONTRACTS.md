@@ -13,11 +13,14 @@ All specialist agents MUST conform to these contracts. File ownership is exclusi
 export type StorageDriver = "local" | "blob";
 export function getStorageDriver(): StorageDriver; // "blob" if BLOB_READ_WRITE_TOKEN set, else "local"
 export async function putObject(key: string, bytes: Buffer, mime: string): Promise<{ key: string; url?: string }>;
+export async function createObject(key: string, bytes: Buffer, mime: string): Promise<{ key: string; url?: string }>;
 export async function getObject(key: string): Promise<Buffer | null>;
 export async function deleteObject(key: string): Promise<void>;
+export async function listKeys(prefix: string): Promise<string[]>;
 export function publicUrl(key: string): string | undefined; // blob public URL if available
+export function isBlobNotFound(err: unknown): boolean;
 ```
-Keys: `creations/<uuid>.png`, `db/state.json`. On `local`, root = `path.join(process.cwd(), "storage")`. Keys must be sanitized (no `..`, no leading `/`).
+Keys: `creations/<uuid>.png`, `db/<VERCEL_ENV>/...`. On `local`, root = `path.join(process.cwd(), "storage")`. Keys must be sanitized (no `..`, no leading `/`).
 
 ## 2. Repository contract — `src/db/repository.ts` (Agent 5)
 Types `UserRow`, `SessionRow`, `JobRow`, `CreationRow` mirror `src/db/schema.ts` (with `createdAt: Date`, `updatedAt: Date`). Signature:
@@ -46,7 +49,7 @@ export const repo: {
 };
 ```
 - When `DATABASE_URL` is set → `postgres` driver (Drizzle + `pg`, lazy pool; never throw at module import).
-- Otherwise → `json-blob` driver backed by `putObject/getObject("db/state.json")` with an in-process mutex for safe read-modify-write; persists across Vercel deployments via Blob (or local `storage/` in dev).
+- Otherwise → `json-blob` driver storing one JSON blob per entity under `db/<VERCEL_ENV>/` (`users/`, `emails/`, `sessions/`, `session-ids/`, `user-sessions/`, `jobs/`, `creations/`). Creates use `createObject` (atomic create-if-absent) so concurrent serverless invocations cannot lose updates; `listKeys` backs `listCreations` and `deleteUserSessions`. Persists via Vercel Blob (or local `storage/` in dev), with Preview and Production data isolated by `VERCEL_ENV`.
 - `db/index.ts` must export `pool` lazily/optionally so `src/db/schema.ts` can stay for migrations.
 
 ## 3. Auth contract — `src/lib/auth.ts` (Agent 6)

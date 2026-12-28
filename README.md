@@ -127,7 +127,7 @@ Copy `.env.example` → `.env.local`. All secrets stay server-side (never `NEXT_
 | Variable | Required? | Purpose |
 | --- | --- | --- |
 | `AUTH_SECRET` | **Yes in production** | Random 32-byte hex used for session HMAC signing. Dev uses a fallback secret. |
-| `DATABASE_URL` | No | Neon Free Postgres URL. Unset → `json-blob` driver using `db/state.json` in storage. |
+| `DATABASE_URL` | No | Neon Free Postgres URL. Unset → entity-scoped `json-blob` driver (`db/<env>/*.json` in storage). |
 | `BLOB_READ_WRITE_TOKEN` | No | Vercel Blob token (1 GB free). Unset → local `storage/` directory. |
 | `INFERENCE_URL` | No | Base URL of self-hosted FastAPI worker (`POST ${INFERENCE_URL}/infer`). |
 | `INFERENCE_API_KEY` | No | Optional bearer token for that worker. |
@@ -142,12 +142,12 @@ Copy `.env.example` → `.env.local`. All secrets stay server-side (never `NEXT_
 
 | `BLOB_READ_WRITE_TOKEN` | `DATABASE_URL` | Files | Metadata / users / jobs |
 | --- | --- | --- | --- |
-| unset | unset | `storage/` (local dev only) | `storage/db/state.json` (in-process mutex) |
-| set | unset | Vercel Blob | `db/state.json` in Vercel Blob |
+| unset | unset | `storage/` (local dev only) | `storage/db/<env>/*.json` (atomic create-if-absent per entity) |
+| set | unset | Vercel Blob | `db/<env>/*.json` in Vercel Blob |
 | unset | set | `storage/` | Neon / Postgres via Drizzle |
 | set | set | Vercel Blob | Neon / Postgres via Drizzle |
 
-> **Serverless caveat:** the local filesystem is ephemeral and not shared across Vercel functions. On Vercel, set `BLOB_READ_WRITE_TOKEN`; otherwise generated files and the JSON state will disappear between invocations. `DATABASE_URL` is recommended for multi-user deployments, but the JSON-blob fallback works with Blob alone.
+> **Serverless caveat:** the local filesystem is ephemeral and not shared across Vercel functions. On Vercel, set `BLOB_READ_WRITE_TOKEN`; otherwise generated files and the JSON records will disappear between invocations. `DATABASE_URL` (Neon Free Postgres) is recommended for heavy multi-user traffic and richer queries; the entity-scoped JSON-blob fallback avoids lost updates via per-record keys and `VERCEL_ENV` isolation.
 
 ---
 
@@ -278,4 +278,4 @@ No paid resources are created by this project. Only `OPENAI_API_KEY` introduces 
 - Local `storage/` is for development only; Vercel needs `BLOB_READ_WRITE_TOKEN` for persistence.
 - In-memory rate limiting is per function instance and does not provide a hard global cap across serverless invocations.
 - Logo SVG export is not implemented (raster PNG only); image models do not reliably render legible text in posters.
-- The `json-blob` repository mode serialises writes through `db/state.json`; it is suitable for light usage, not heavy concurrent traffic.
+- The `json-blob` repository mode stores each user, email index, session, job and creation as its own JSON blob under `db/<VERCEL_ENV>/`; creates are atomic (`allowOverwrite: false`), preventing lost updates. `listCreations` uses Vercel Blob `list`, so high-traffic deployments should switch to `DATABASE_URL` (Postgres) to stay well within the Blob free-tier advanced-operation quota.

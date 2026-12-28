@@ -90,7 +90,7 @@ npx vercel env add AUTH_SECRET preview
 npx vercel env add BLOB_READ_WRITE_TOKEN production
 npx vercel env add BLOB_READ_WRITE_TOKEN preview
 
-# Free Neon Postgres (optional — omit to use db/state.json in Blob)
+# Free Neon Postgres (optional — omit to use entity-scoped json-blob records in Blob)
 npx vercel env add DATABASE_URL production
 npx vercel env add DATABASE_URL preview
 
@@ -125,7 +125,7 @@ To remove or change a variable: `npx vercel env rm <NAME> production` then re-ad
 2. Copy the pooled connection string (`postgresql://...?sslmode=require`) into `DATABASE_URL`.
 3. Apply the schema (see section 6).
 
-If you skip `DATABASE_URL`, PIXELSGEN uses the `json-blob` repository (`db/state.json` in Blob). If you also skip `BLOB_READ_WRITE_TOKEN`, local `storage/` is used — **this does not persist on Vercel**.
+If you skip `DATABASE_URL`, PIXELSGEN uses the `json-blob` repository (one JSON blob per entity under `db/<VERCEL_ENV>/` in Blob). If you also skip `BLOB_READ_WRITE_TOKEN`, local `storage/` is used — **this does not persist on Vercel**.
 
 ---
 
