@@ -1,6 +1,6 @@
-﻿import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+﻿import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { BlobNotFoundError, del, head, put } from "@vercel/blob";
+import { BlobNotFoundError, del, head, list, put } from "@vercel/blob";
 
 export type StorageDriver = "local" | "blob";
 
@@ -53,6 +53,56 @@ export async function putObject(key: string, bytes: Buffer, mime: string): Promi
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, bytes);
   return { key: safe };
+}
+
+/**
+ * Creates an object only if the key is absent. On Vercel Blob this uses
+ * `allowOverwrite: false`; locally it uses the exclusive `wx` file flag.
+ * Throws when the key already exists (so callers can reject duplicates atomically).
+ */
+export async function createObject(key: string, bytes: Buffer, mime: string): Promise<{ key: string; url?: string }> {
+  const safe = sanitizeKey(key);
+  if (getStorageDriver() === "blob") {
+    const result = await put(safe, bytes, { access: "public", contentType: mime, token: blobToken(), allowOverwrite: false });
+    return { key: safe, url: result.url };
+  }
+  const full = localPath(safe);
+  await mkdir(path.dirname(full), { recursive: true });
+  await writeFile(full, bytes, { flag: "wx" });
+  return { key: safe };
+}
+
+/** Lists keys under a directory-like prefix (used by the entity-based json-blob repository). */
+export async function listKeys(prefix: string): Promise<string[]> {
+  const safe = sanitizeKey(prefix).replace(/\/+$/, "");
+  if (getStorageDriver() === "blob") {
+    const keys: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await list({ prefix: `${safe}/`, cursor, token: blobToken() });
+      for (const blob of page.blobs) keys.push(blob.pathname);
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return keys;
+  }
+  const root = localPath(safe);
+  const result: string[] = [];
+  async function walk(dir: string): Promise<void> {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw err;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.isFile()) result.push(full.slice(path.resolve(STORAGE_ROOT).length + 1).replace(/\\/g, "/"));
+    }
+  }
+  await walk(root);
+  return result;
 }
 
 /** Reads an object, returning null when it does not exist. */

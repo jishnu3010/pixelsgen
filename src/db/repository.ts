@@ -1,23 +1,13 @@
-﻿import { randomUUID } from "node:crypto";
+﻿import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { getObject, putObject } from "@/lib/storage";
+import { createObject, deleteObject, getObject, listKeys, putObject } from "@/lib/storage";
 import { creations, jobs, sessions, users, type CreationRow, type JobRow, type SessionRow, type UserRow } from "./schema";
 
 export type { UserRow, SessionRow, JobRow, CreationRow };
 
 export type RepoMode = "postgres" | "json-blob";
-
-interface State {
-  users: UserRow[];
-  sessions: SessionRow[];
-  jobs: JobRow[];
-  creations: CreationRow[];
-}
-
-const STATE_KEY = "db/state.json";
-const EMPTY_STATE = (): State => ({ users: [], sessions: [], jobs: [], creations: [] });
 
 function toDate(value: unknown): Date {
   if (value instanceof Date) return value;
@@ -28,122 +18,175 @@ function toDate(value: unknown): Date {
   return new Date();
 }
 
-function hydrate(raw: unknown): State {
-  const state = EMPTY_STATE();
-  if (!raw || typeof raw !== "object") return state;
-  const obj = raw as Partial<State>;
-  state.users = Array.isArray(obj.users)
-    ? obj.users.map((u) => ({ ...u, createdAt: toDate(u.createdAt) }))
-    : [];
-  state.sessions = Array.isArray(obj.sessions)
-    ? obj.sessions.map((s) => ({ ...s, expiresAt: toDate(s.expiresAt), createdAt: toDate(s.createdAt) }))
-    : [];
-  state.jobs = Array.isArray(obj.jobs)
-    ? obj.jobs.map((j) => ({
-        ...j,
-        resultIds: Array.isArray(j.resultIds) ? j.resultIds : [],
-        createdAt: toDate(j.createdAt),
-        updatedAt: toDate(j.updatedAt),
-      }))
-    : [];
-  state.creations = Array.isArray(obj.creations)
-    ? obj.creations.map((c) => ({ ...c, createdAt: toDate(c.createdAt) }))
-    : [];
-  return state;
+/**
+ * Entity-scoped keys keep every record in its own JSON blob. Unlike a single
+ * shared `db/state.json`, concurrent serverless requests cannot clobber each
+ * other's writes (no lost-update races across Vercel lambda instances).
+ * `VERCEL_ENV` also isolates Preview data from Production data.
+ */
+function envScope(): string {
+  const raw = process.env.VERCEL_ENV || process.env.NODE_ENV || "local";
+  return raw.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "local";
 }
 
-function serialize(state: State): Buffer {
-  return Buffer.from(JSON.stringify(state), "utf8");
+function keyPrefix(): string {
+  return `db/${envScope()}`;
 }
 
-/** Serializes read-modify-write cycles on the json-blob state file within this process. */
-let mutex: Promise<unknown> = Promise.resolve();
-function withLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = mutex.then(fn, fn);
-  mutex = next.catch(() => {});
-  return next;
+function keyId(value: string): string {
+  return /^[A-Za-z0-9_-]{1,128}$/.test(value) ? value : createHash("sha256").update(value).digest("hex");
 }
 
-async function readState(): Promise<State> {
-  const bytes = await getObject(STATE_KEY);
-  if (!bytes) return EMPTY_STATE();
+function emailIndexHash(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+function isKeyExistsError(err: unknown): boolean {
+  if (!err) return false;
+  const code = (err as NodeJS.ErrnoException).code;
+  const message = err instanceof Error ? err.message : String(err);
+  return code === "EEXIST" || /already exists|conflict/i.test(message);
+}
+
+async function readJson<T>(key: string): Promise<T | null> {
+  const bytes = await getObject(key);
+  if (!bytes) return null;
   try {
-    return hydrate(JSON.parse(bytes.toString("utf8")));
+    return JSON.parse(bytes.toString("utf8")) as T;
   } catch {
-    return EMPTY_STATE();
+    return null;
   }
 }
 
-async function writeState(state: State): Promise<void> {
-  await putObject(STATE_KEY, serialize(state), "application/json");
+async function writeJson(key: string, value: unknown): Promise<void> {
+  await putObject(key, Buffer.from(JSON.stringify(value), "utf8"), "application/json");
 }
 
-async function mutateState<T>(fn: (state: State) => T | Promise<T>): Promise<T> {
-  return withLock(async () => {
-    const state = await readState();
-    const result = await fn(state);
-    await writeState(state);
-    return result;
-  });
+async function createJson(key: string, value: unknown): Promise<void> {
+  await createObject(key, Buffer.from(JSON.stringify(value), "utf8"), "application/json");
+}
+
+function normalizeUser(row: UserRow): UserRow {
+  return { ...row, createdAt: toDate(row.createdAt) };
+}
+
+function normalizeSession(row: SessionRow): SessionRow {
+  return { ...row, expiresAt: toDate(row.expiresAt), createdAt: toDate(row.createdAt) };
+}
+
+function normalizeJob(row: JobRow): JobRow {
+  return {
+    ...row,
+    resultIds: Array.isArray(row.resultIds) ? row.resultIds : [],
+    createdAt: toDate(row.createdAt),
+    updatedAt: toDate(row.updatedAt),
+  };
+}
+
+function normalizeCreation(row: CreationRow): CreationRow {
+  return { ...row, createdAt: toDate(row.createdAt) };
+}
+
+async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (cursor < items.length) {
+        const index = cursor++;
+        out[index] = await fn(items[index]);
+      }
+    }),
+  );
+  return out;
 }
 
 // ---------------------------------------------------------------------------
 // json-blob driver (default on ₹0 Vercel Hobby with Blob, or local dev)
 // ---------------------------------------------------------------------------
 
+async function deleteSessionByTokenHash(tokenHash: string): Promise<void> {
+  const safeHash = keyId(tokenHash);
+  const sessionKey = `${keyPrefix()}/sessions/${safeHash}.json`;
+  const session = await readJson<SessionRow>(sessionKey);
+  await Promise.all([
+    deleteObject(sessionKey),
+    ...(session
+      ? [
+          deleteObject(`${keyPrefix()}/session-ids/${keyId(session.id)}.json`),
+          deleteObject(`${keyPrefix()}/user-sessions/${keyId(session.userId)}/${keyId(session.id)}.json`),
+        ]
+      : []),
+  ]);
+}
+
 const jsonBlobRepo = {
   mode: (): RepoMode => "json-blob",
 
   async createUser(v: { id: string; email: string; name: string; passwordHash: string }): Promise<UserRow> {
-    return mutateState((state) => {
-      const email = v.email.trim().toLowerCase();
-      if (state.users.some((u) => u.email.toLowerCase() === email)) {
-        throw new Error("EMAIL_TAKEN");
-      }
-      const row: UserRow = {
-        id: v.id || randomUUID(),
-        email,
-        name: v.name ?? null,
-        passwordHash: v.passwordHash,
-        createdAt: new Date(),
-      };
-      state.users.push(row);
-      return { ...row };
-    });
+    const email = v.email.trim().toLowerCase();
+    const id = keyId(v.id || randomUUID());
+    const row: UserRow = {
+      id,
+      email,
+      name: v.name ?? null,
+      passwordHash: v.passwordHash,
+      createdAt: new Date(),
+    };
+    const emailKey = `${keyPrefix()}/emails/${emailIndexHash(email)}.json`;
+    try {
+      // Atomic create-if-absent prevents duplicate accounts under concurrent signups.
+      await createJson(emailKey, { userId: id });
+    } catch (err) {
+      if (isKeyExistsError(err)) throw new Error("EMAIL_TAKEN");
+      throw err;
+    }
+    try {
+      await createJson(`${keyPrefix()}/users/${id}.json`, row);
+    } catch (err) {
+      await deleteObject(emailKey).catch(() => {});
+      throw err;
+    }
+    return { ...row };
   },
   async getUserByEmail(email: string): Promise<UserRow | null> {
-    const state = await readState();
-    const target = email.trim().toLowerCase();
-    return state.users.find((u) => u.email.toLowerCase() === target) ?? null;
+    const link = await readJson<{ userId: string }>(`${keyPrefix()}/emails/${emailIndexHash(email)}.json`);
+    if (!link?.userId) return null;
+    return jsonBlobRepo.getUserById(link.userId);
   },
   async getUserById(id: string): Promise<UserRow | null> {
-    const state = await readState();
-    return state.users.find((u) => u.id === id) ?? null;
+    const row = await readJson<UserRow>(`${keyPrefix()}/users/${keyId(id)}.json`);
+    return row ? normalizeUser(row) : null;
   },
 
   async createSession(v: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void> {
-    await mutateState((state) => {
-      state.sessions.push({
-        id: v.id || randomUUID(),
-        userId: v.userId,
-        tokenHash: v.tokenHash,
-        expiresAt: toDate(v.expiresAt),
-        createdAt: new Date(),
-      });
-    });
+    const id = keyId(v.id || randomUUID());
+    const tokenHash = keyId(v.tokenHash);
+    const row: SessionRow = {
+      id,
+      userId: v.userId,
+      tokenHash,
+      expiresAt: toDate(v.expiresAt),
+      createdAt: new Date(),
+    };
+    await createJson(`${keyPrefix()}/sessions/${tokenHash}.json`, row);
+    await createJson(`${keyPrefix()}/session-ids/${id}.json`, { tokenHash });
+    await createJson(`${keyPrefix()}/user-sessions/${keyId(v.userId)}/${id}.json`, { id, tokenHash });
   },
   async getSessionByHash(tokenHash: string): Promise<SessionRow | null> {
-    const state = await readState();
-    return state.sessions.find((s) => s.tokenHash === tokenHash) ?? null;
+    const row = await readJson<SessionRow>(`${keyPrefix()}/sessions/${keyId(tokenHash)}.json`);
+    return row ? normalizeSession(row) : null;
   },
   async deleteSession(id: string): Promise<void> {
-    await mutateState((state) => {
-      state.sessions = state.sessions.filter((s) => s.id !== id);
-    });
+    const link = await readJson<{ tokenHash: string }>(`${keyPrefix()}/session-ids/${keyId(id)}.json`);
+    if (!link?.tokenHash) return;
+    await deleteSessionByTokenHash(link.tokenHash);
   },
   async deleteUserSessions(userId: string): Promise<void> {
-    await mutateState((state) => {
-      state.sessions = state.sessions.filter((s) => s.userId !== userId);
+    const keys = await listKeys(`${keyPrefix()}/user-sessions/${keyId(userId)}`);
+    const links = await mapLimited(keys, 12, (key) => readJson<{ tokenHash: string }>(key));
+    await mapLimited(links, 12, async (link) => {
+      if (link?.tokenHash) await deleteSessionByTokenHash(link.tokenHash);
     });
   },
 
@@ -157,37 +200,35 @@ const jsonBlobRepo = {
     prompt?: string;
     interpretation?: unknown;
   }): Promise<JobRow> {
-    return mutateState((state) => {
-      const now = new Date();
-      const row: JobRow = {
-        id: v.id || randomUUID(),
-        userId: v.userId,
-        type: v.type,
-        status: v.status,
-        progress: v.progress,
-        stage: v.stage,
-        prompt: v.prompt ?? null,
-        interpretation: (v.interpretation as JobRow["interpretation"]) ?? null,
-        resultIds: [],
-        error: null,
-        createdAt: now,
-        updatedAt: now,
-      };
-      state.jobs.push(row);
-      return { ...row };
-    });
+    const now = new Date();
+    const row: JobRow = {
+      id: keyId(v.id || randomUUID()),
+      userId: v.userId,
+      type: v.type,
+      status: v.status,
+      progress: v.progress,
+      stage: v.stage,
+      prompt: v.prompt ?? null,
+      interpretation: (v.interpretation as JobRow["interpretation"]) ?? null,
+      resultIds: [],
+      error: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await createJson(`${keyPrefix()}/jobs/${row.id}.json`, row);
+    return { ...row };
   },
   async updateJob(id: string, patch: Partial<{ status: string; progress: number; stage: string; resultIds: string[]; error: string | null; updatedAt: Date }>): Promise<JobRow | null> {
-    return mutateState((state) => {
-      const row = state.jobs.find((j) => j.id === id);
-      if (!row) return null;
-      Object.assign(row, patch, { updatedAt: patch.updatedAt ? toDate(patch.updatedAt) : new Date() });
-      return { ...row };
-    });
+    const key = `${keyPrefix()}/jobs/${keyId(id)}.json`;
+    const row = await readJson<JobRow>(key);
+    if (!row) return null;
+    const updated = normalizeJob({ ...row, ...patch, updatedAt: patch.updatedAt ? toDate(patch.updatedAt) : new Date() });
+    await writeJson(key, updated);
+    return { ...updated };
   },
   async getJob(id: string): Promise<JobRow | null> {
-    const state = await readState();
-    return state.jobs.find((j) => j.id === id) ?? null;
+    const row = await readJson<JobRow>(`${keyPrefix()}/jobs/${keyId(id)}.json`);
+    return row ? normalizeJob(row) : null;
   },
 
   async createCreation(v: {
@@ -207,36 +248,36 @@ const jsonBlobRepo = {
     favorite?: boolean;
     jobId?: string | null;
   }): Promise<CreationRow> {
-    return mutateState((state) => {
-      const row: CreationRow = {
-        id: v.id || randomUUID(),
-        userId: v.userId,
-        title: v.title,
-        prompt: v.prompt,
-        negativePrompt: v.negativePrompt ?? null,
-        task: v.task,
-        model: v.model,
-        style: v.style ?? null,
-        width: v.width,
-        height: v.height,
-        quality: v.quality ?? null,
-        filePath: v.filePath,
-        mimeType: v.mimeType,
-        favorite: Boolean(v.favorite),
-        jobId: v.jobId ?? null,
-        createdAt: new Date(),
-      };
-      state.creations.push(row);
-      return { ...row };
-    });
+    const row: CreationRow = {
+      id: keyId(v.id || randomUUID()),
+      userId: v.userId,
+      title: v.title,
+      prompt: v.prompt,
+      negativePrompt: v.negativePrompt ?? null,
+      task: v.task,
+      model: v.model,
+      style: v.style ?? null,
+      width: v.width,
+      height: v.height,
+      quality: v.quality ?? null,
+      filePath: v.filePath,
+      mimeType: v.mimeType,
+      favorite: Boolean(v.favorite),
+      jobId: v.jobId ?? null,
+      createdAt: new Date(),
+    };
+    await createJson(`${keyPrefix()}/creations/${row.id}.json`, row);
+    return { ...row };
   },
   async getCreation(id: string): Promise<CreationRow | null> {
-    const state = await readState();
-    return state.creations.find((c) => c.id === id) ?? null;
+    const row = await readJson<CreationRow>(`${keyPrefix()}/creations/${keyId(id)}.json`);
+    return row ? normalizeCreation(row) : null;
   },
   async listCreations(filter: { userId?: string; q?: string; favorites?: boolean; task?: string; limit?: number; offset?: number }): Promise<CreationRow[]> {
-    const state = await readState();
-    let rows = state.creations.slice();
+    const keys = await listKeys(`${keyPrefix()}/creations`);
+    let rows = (await mapLimited(keys, 12, (key) => readJson<CreationRow>(key)))
+      .filter((row): row is CreationRow => Boolean(row))
+      .map(normalizeCreation);
     if (filter.userId) rows = rows.filter((c) => c.userId === filter.userId);
     if (filter.favorites) rows = rows.filter((c) => c.favorite);
     if (filter.task) rows = rows.filter((c) => c.task === filter.task);
@@ -250,19 +291,19 @@ const jsonBlobRepo = {
     return rows.slice(offset, offset + limit);
   },
   async updateCreation(id: string, patch: Partial<{ title: string; favorite: boolean }>): Promise<CreationRow | null> {
-    return mutateState((state) => {
-      const row = state.creations.find((c) => c.id === id);
-      if (!row) return null;
-      Object.assign(row, patch);
-      return { ...row };
-    });
+    const key = `${keyPrefix()}/creations/${keyId(id)}.json`;
+    const row = await readJson<CreationRow>(key);
+    if (!row) return null;
+    const updated = normalizeCreation({ ...row, ...patch });
+    await writeJson(key, updated);
+    return { ...updated };
   },
   async deleteCreation(id: string): Promise<boolean> {
-    return mutateState((state) => {
-      const before = state.creations.length;
-      state.creations = state.creations.filter((c) => c.id !== id);
-      return state.creations.length < before;
-    });
+    const key = `${keyPrefix()}/creations/${keyId(id)}.json`;
+    const row = await readJson<CreationRow>(key);
+    if (!row) return false;
+    await deleteObject(key);
+    return true;
   },
 };
 

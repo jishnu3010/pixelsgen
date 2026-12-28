@@ -277,6 +277,7 @@ interface StorageModule {
   publicUrl?: (key: string) => string | undefined;
   sanitizeKey?: (key: string) => string;
   isBlobNotFound?: (err: unknown) => boolean;
+  listKeys?: (prefix: string) => Promise<string[]>;
 }
 
 test("storage.ts: local driver put/get/delete and key sanitization", async () => {
@@ -393,9 +394,29 @@ test("repository.ts: json-blob CRUD and userId isolation", async () => {
     assert.equal(await repo.deleteCreation("c-1"), false);
     assert.equal((await repo.listCreations({ userId: userA })).length, 0);
 
-    // state.json must be durable in local storage
-    const state = await (await load<StorageModule>("../src/lib/storage.ts")).getObject("db/state.json");
-    assert.ok(state && state.length > 0, "json-blob state must be persisted via putObject");
+    // Duplicate emails must be rejected atomically.
+    await assert.rejects(
+      async () => repo.createUser({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab", email: "A@PIXELSGEN.TEST", name: "Dup", passwordHash: "hash-dup" }),
+      /EMAIL_TAKEN/,
+    );
+
+    // Concurrent writes must not lose each other (entity-scoped keys, no shared state.json).
+    await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        repo.createCreation({
+          id: `concurrent-${i}`, userId: userA, title: `Concurrent ${i}`, prompt: "parallel",
+          task: "generate", model: "test-model", width: 64, height: 64,
+          filePath: `creations/concurrent-${i}.png`, mimeType: "image/png",
+        }),
+      ),
+    );
+    assert.equal((await repo.listCreations({ userId: userA })).length, 6);
+
+    // Entity-scoped records must be durable in local storage.
+    const storage = await load<StorageModule>("../src/lib/storage.ts");
+    assert.ok(storage.listKeys, "storage.listKeys must exist");
+    const keys = await storage.listKeys("db");
+    assert.ok(keys.some((k) => k.endsWith("/users/" + userA + ".json")), "user record must be persisted via putObject");
   } finally {
     if (savedDbUrl === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = savedDbUrl;
     if (savedBlobToken === undefined) delete process.env.BLOB_READ_WRITE_TOKEN; else process.env.BLOB_READ_WRITE_TOKEN = savedBlobToken;
