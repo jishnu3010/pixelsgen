@@ -1,6 +1,6 @@
 ﻿import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, head, put } from "@vercel/blob";
+import { BlobNotFoundError, del, head, put } from "@vercel/blob";
 
 export type StorageDriver = "local" | "blob";
 
@@ -37,6 +37,11 @@ function blobToken(): string {
   return token;
 }
 
+/** `@vercel/blob` reports missing keys as "The requested blob does not exist" (or BlobNotFoundError). */
+export function isBlobNotFound(err: unknown): boolean {
+  return err instanceof BlobNotFoundError || (err instanceof Error && /404|not found|does not exist/i.test(err.message));
+}
+
 /** Stores an object in the active driver and returns its key (and public URL on blob). */
 export async function putObject(key: string, bytes: Buffer, mime: string): Promise<{ key: string; url?: string }> {
   const safe = sanitizeKey(key);
@@ -60,7 +65,7 @@ export async function getObject(key: string): Promise<Buffer | null> {
       if (!res.ok) return null;
       return Buffer.from(await res.arrayBuffer());
     } catch (err) {
-      if (err instanceof Error && /404|not found/i.test(err.message)) return null;
+      if (isBlobNotFound(err)) return null;
       throw err;
     }
   }
@@ -79,7 +84,7 @@ export async function deleteObject(key: string): Promise<void> {
     try {
       await del(safe, { token: blobToken() });
     } catch (err) {
-      if (err instanceof Error && /404|not found/i.test(err.message)) return;
+      if (isBlobNotFound(err)) return;
       throw err;
     }
     return;

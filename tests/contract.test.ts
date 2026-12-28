@@ -276,6 +276,7 @@ interface StorageModule {
   deleteObject: (key: string) => Promise<void>;
   publicUrl?: (key: string) => string | undefined;
   sanitizeKey?: (key: string) => string;
+  isBlobNotFound?: (err: unknown) => boolean;
 }
 
 test("storage.ts: local driver put/get/delete and key sanitization", async () => {
@@ -305,6 +306,13 @@ test("storage.ts: local driver put/get/delete and key sanitization", async () =>
       // Explicit rejection is fine.
     }
     await assert.rejects(fs.access(path.join(tempRoot, "escape.png")), "path traversal wrote outside storage root");
+  }
+
+  // Real @vercel/blob missing-key message (observed in production logs).
+  if (typeof storage.isBlobNotFound === "function") {
+    assert.equal(storage.isBlobNotFound(new Error("Vercel Blob: The requested blob does not exist")), true);
+    assert.equal(storage.isBlobNotFound(new Error("404 Not Found")), true);
+    assert.equal(storage.isBlobNotFound(new Error("Network timeout")), false);
   }
 });
 
