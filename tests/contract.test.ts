@@ -29,14 +29,18 @@ before(async () => {
 
 after(async () => {
   process.chdir(originalCwd);
-  // On Windows, antivirus/indexer handles can briefly keep temp files open (EBUSY).
-  for (let attempt = 0; attempt < 5; attempt++) {
+  // On Windows, antivirus/indexer handles can keep temp files open for seconds (EBUSY).
+  // Cleanup is best-effort after the test assertions have already passed.
+  for (let attempt = 0; attempt < 10; attempt++) {
     try {
       await fs.rm(tempRoot, { recursive: true, force: true });
       return;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EBUSY" || attempt === 4) throw err;
-      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+      if ((err as NodeJS.ErrnoException).code !== "EBUSY" || attempt === 9) {
+        console.warn(`[cleanup] Could not remove ${tempRoot}: ${(err as Error).message}`);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
     }
   }
 });

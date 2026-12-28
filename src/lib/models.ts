@@ -94,17 +94,8 @@ const REGISTRY: ModelSpec[] = [
     requiredEnv: ["INFERENCE_URL"],
     vramGB: 4,
   },
-  {
-    id: "gfpgan-v1.4",
-    name: "GFPGAN v1.4",
-    description: "Face restoration for portraits.",
-    categories: ["face-restoration"],
-    capabilities: ["Face restoration"],
-    adapter: "http-worker",
-    checkpointPath: "checkpoints/GFPGANv1.4.pth",
-    requiredEnv: ["INFERENCE_URL"],
-    vramGB: 3,
-  },
+  // GFPGAN v1.4 is intentionally excluded: its bundled DFDNet/StyleGAN2 weights
+  // carry non-commercial clauses. `face-enhance` returns an honest 503.
 ];
 
 export function getModelStatuses(): ModelStatus[] {

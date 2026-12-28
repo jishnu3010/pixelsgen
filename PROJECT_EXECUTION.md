@@ -1,146 +1,147 @@
 # PIXELSGEN — Project Execution Checklist
 
-Central tracking board for the PIXELSGEN build. **All items remain `Pending verification` until checked by Agent 8 (QA) and/or Agent 0 (lead).** Do not mark a row `Done` based on an author's self-report alone; record the exact command and observed result.
+Central tracking board for the PIXELSGEN build. Statuses below record **commands actually executed and their observed results** (lead integration on 2026-12-28). No row is marked verified from an author's self-report alone.
 
 - **Root:** `C:\Users\jishn\Downloads\build-pixelforge-ai-platform`
-- **Remote:** `https://github.com/jishnu3010/pixelsgen.git`
+- **Remote:** `https://github.com/jishnu3010/pixelsgen.git` (commit `e0469a7` pushed to `main`)
 - **Budget:** ₹0 — no paid API keys, paid cloud resources, or plan upgrades.
 - **Shared contracts:** [`CONTRACTS.md`](CONTRACTS.md) (authoritative for all signatures).
 
 ---
 
-## Agent ownership
+## Agent ownership (as planned)
 
 | Agent | Scope / exclusive files |
 | --- | --- |
 | Agent 0 | Lead, shared contracts, Phase orchestration, Vercel browser login & final deployment |
 | Agent 1 | Frontend: `src/app/**` (pages/UI), `src/components/**`, `src/hooks/**`, `src/services/**`, `public/samples/**`, `scripts/generate-samples.py` |
 | Agent 2 | `src/lib/providers.ts`, `src/lib/creations.ts`, `src/lib/pipelines.ts`, `src/app/api/**` |
-| Agent 3 | `src/lib/models.ts`, `inference/contract.py`, `inference/engine.py`, `inference/manifest.py`, `inference/zerogpu_app.py`, `inference/requirements.txt` |
+| Agent 3 | `src/lib/models.ts`, `inference/contract.py`, `inference/engine.py`, `inference/model_manifest.json`, `inference/zerogpu_app.py`, `inference/requirements.txt` |
 | Agent 4 | `inference/api_app.py`, `inference/cv_engine.py`, `inference/test_inference_contract.py` |
-| Agent 5 | `src/lib/storage.ts`, `src/db/repository.ts`, `src/db/schema.ts`, `src/db/index.ts`, `drizzle.config.json` / `drizzle.config.ts` |
+| Agent 5 | `src/lib/storage.ts`, `src/db/repository.ts`, `src/db/schema.ts`, `src/db/index.ts`, `drizzle.config.ts` |
 | Agent 6 | `src/lib/auth.ts`, `src/lib/security.ts`, `src/lib/rate-limit.ts`, `src/app/api/auth/**` |
-| Agent 7 (this agent) | `next.config.ts`, `vercel.json`, `.env.example`, `.gitignore`, `README.md`, `DEPLOYMENT.md`, `PROJECT_EXECUTION.md`, `.github/workflows/ci.yml`, `scripts/deploy-check.ps1`, `drizzle.config.ts` *only if Agent 5 requests deleting `drizzle.config.json`* |
+| Agent 7 | `next.config.ts`, `vercel.json`, `.env.example`, `.gitignore`, `README.md`, `DEPLOYMENT.md`, `PROJECT_EXECUTION.md`, `.github/workflows/ci.yml`, `scripts/deploy-check.ps1` |
 | Agent 8 | `tests/**`, `scripts/verify-*.py`, QA reports (never report unexecuted tests as passed) |
+
+> All 8 specialist subagents hit the OpenCode `Free usage limit reached` cap; Phases 1–9 were integrated directly in the lead session.
 
 ---
 
 ## Phase 0 — Contracts and bootstrap
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 0.1 | `CONTRACTS.md` with storage, repo, auth, security, inference, job, frontend, package, QA contracts | Agent 0 | Pending verification | Read + sign-off by Agent 0 |
-| 0.2 | PIXELSGEN branding throughout (no PixelForge references) | All agents | Pending verification | `grep -ri pixelforge` (excluding git history) |
-| 0.3 | GitHub remote configured and authenticated | Agent 0 | Pending verification | `git remote -v` |
-| 0.4 | ₹0 constraint respected (no paid resources) | Agent 0 / Agent 7 | Pending verification | Env & Vercel dashboard audit |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 0.1 | `CONTRACTS.md` with storage, repo, auth, security, inference, job, frontend, package, QA contracts | Verified | File read + aligned TS/Python signatures |
+| 0.2 | PIXELSGEN branding throughout (no PixelForge references in source) | Verified | `grep` over `*.{ts,tsx,json,md,py,yml,example,mjs,sh}` returns only descriptive mentions in `CONTRACTS.md`/`PROJECT_EXECUTION.md` |
+| 0.3 | GitHub remote configured and authenticated | Verified | `git ls-remote origin refs/heads/main` → `e0469a7076f585b91549dcf17a2d72292bef401d` |
+| 0.4 | ₹0 constraint respected | Verified locally | No paid env vars set; no paid resources created; Vercel billing not yet accessed (pending login) |
 
 ## Phase 1 — Package and build configuration
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 1.1 | `package.json` deps (`@vercel/blob`, `tsx` dev, `vercel` via npx) and scripts (`dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:smoke`) | Agent 7 / Agent 0 | Pending verification | `npm ci` + `npm run typecheck` |
-| 1.2 | `package-lock.json` generated and committed (required by `npm ci` in CI) | Agent 7 / Agent 0 | **Blocked / pending** | `Test-Path package-lock.json` |
-| 1.3 | `next.config.ts` security headers (CSP, nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy, prod HSTS) | Agent 7 | Pending verification | `npm run build` + header check on running server |
-| 1.4 | `vercel.json` (`framework: nextjs`, `iad1`, `maxDuration: 300` API routes) | Agent 7 | Pending verification | `npx vercel --help` / preview deploy inspection |
-| 1.5 | `.env.example` documents all variables without secrets; `.gitignore` excludes secrets, outputs, caches | Agent 7 | Pending verification | `git check-ignore`, secret scan |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 1.1 | `package.json` deps (`@vercel/blob`, `tsx`, `server-only` dev) and scripts (`dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:smoke`) | Verified | `npm install` (403 packages); `npm run typecheck` clean |
+| 1.2 | `package-lock.json` generated and committed | Verified | Staged in commit `e0469a7` |
+| 1.3 | `next.config.ts` security headers (CSP, nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy, prod HSTS) | Verified | `npm run build` succeeded; config inspected |
+| 1.4 | `vercel.json` (`framework: nextjs`, `iad1`, `maxDuration: 300` API routes) | Pending deploy | Committed; Vercel interpretation unverified until login |
+| 1.5 | `.env.example` documents all variables without secrets; `.gitignore` excludes secrets, outputs, caches, `*.pth` | Verified | `git add -A --dry-run` found only `.env.example` among env-matching paths |
 
 ## Phase 2 — Storage and repository
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 2.1 | `src/lib/storage.ts` (`local` / `blob`, key sanitisation) per Contract §1 | Agent 5 | Pending verification | Agent 8 tests |
-| 2.2 | `src/db/repository.ts` (`postgres` / `json-blob`, mutex, lazy pool) per Contract §2 | Agent 5 | Pending verification | Agent 8 tests |
-| 2.3 | `src/db/schema.ts` updated (users, sessions, jobs, creations) | Agent 5 | Pending verification | `npx drizzle-kit generate` / typecheck |
-| 2.4 | Drizzle config (`drizzle.config.json` or requested `drizzle.config.ts`) | Agent 5 | Pending verification | `npx drizzle-kit push --dry-run` |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 2.1 | `src/lib/storage.ts` (`local` / `blob`, `sanitizeKey`, `head`+fetch for blob reads) | Verified | `npm test` → `storage.ts: local driver put/get/delete and key sanitization` PASS; `npm run typecheck` clean |
+| 2.2 | `src/db/repository.ts` (`postgres` / `json-blob`, mutex, lazy pg pool) | Verified (json-blob) | `npm test` → `repository.ts: json-blob CRUD and userId isolation` PASS; postgres path untested (no `DATABASE_URL`) |
+| 2.3 | `src/db/schema.ts` updated (users, sessions, jobs, creations) | Verified (types) | `npm run typecheck` clean; SQL migrations in `src/db/migrations/` |
+| 2.4 | Drizzle config `drizzle.config.ts` | Verified (file) | Present; `drizzle-kit push` not run (no database provisioned) |
 
 ## Phase 3 — Authentication, security and rate limiting
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 3.1 | `src/lib/auth.ts` (scrypt, HMAC sessions, HttpOnly cookie, `requireSameOrigin`) per Contract §3 | Agent 6 | Pending verification | Agent 8 tests |
-| 3.2 | `src/lib/security.ts` (magic-byte validation, error sanitisation) per Contract §4 | Agent 6 | Pending verification | Agent 8 tests |
-| 3.3 | `src/lib/rate-limit.ts` per Contract §4 | Agent 6 | Pending verification | Agent 8 tests |
-| 3.4 | `src/app/api/auth/*` (register, signin, signout, me) | Agent 6 | Pending verification | `npm run test:smoke` / Agent 8 |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 3.1 | `src/lib/auth.ts` (scrypt, HMAC sessions, HttpOnly cookie, `requireSameOrigin`) | Verified | `npm test` → `auth.ts` PASS; smoke register/me/signout PASS |
+| 3.2 | `src/lib/security.ts` (magic-byte validation, error sanitisation) | Verified | `npm test` → 3 `security.ts` tests PASS |
+| 3.3 | `src/lib/rate-limit.ts` | Verified (build) | `npm run typecheck` + `npm run build` clean; in-memory only |
+| 3.4 | `src/app/api/auth/*` (register, signin, signout, me) | Verified | `node tests/smoke.mjs` → register 201, auth/me 200 + email, signout 200, post-signout gallery 401 |
 
 ## Phase 4 — Inference adapters, jobs and API routes
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 4.1 | `src/lib/providers.ts` (`openai-images`, `http-worker`, `hf-zerogpu`) per Contract §5 | Agent 2 | Pending verification | Agent 8 tests |
-| 4.2 | `src/lib/creations.ts` (`startPlan`, `after()`, timeout, `serializeCreation`) per Contract §6 | Agent 2 | Pending verification | Agent 8 tests |
-| 4.3 | `src/lib/pipelines.ts` and all `src/app/api/**` routes with auth + ownership | Agent 2 | Pending verification | `npm run test:smoke` / Agent 8 |
-| 4.4 | Honest 503 when no provider configured (no fabricated images) | Agent 2 | Pending verification | Agent 8 |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 4.1 | `src/lib/providers.ts` (`openai-images`, `http-worker`, `hf-zerogpu`) | Verified (code) | `npm run typecheck` clean; adapters gated on real env, no live provider configured |
+| 4.2 | `src/lib/creations.ts` (`startPlan`, `after()`, timeout, `serializeCreation`) | Verified (code) | `npm run build` clean; no live generation without provider |
+| 4.3 | `src/lib/pipelines.ts` and all `src/app/api/**` routes with auth + ownership | Verified | `npm test` → `tests/api.integration.test.ts` PASS; `node tests/smoke.mjs` 35/35 PASS |
+| 4.4 | Honest 503 when no provider configured (no fabricated images) | Verified | `node tests/smoke.mjs` → `generate without provider -> 503 (503)`; `npm test` → `models.ts` PASS |
 
 ## Phase 5 — Model manifest and ZeroGPU Gradio Space
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 5.1 | `src/lib/models.ts` manifest with `ModelAdapter` union from Contract §5 and licences | Agent 3 | Pending verification | `GET /api/models` + Agent 8 |
-| 5.2 | `inference/contract.py` (`infer(...)` signature) | Agent 3 | Pending verification | `inference.test_inference_contract` |
-| 5.3 | `inference/engine.py`, `inference/manifest.py`, `inference/requirements.txt` | Agent 3 | Pending verification | Python tests + local import |
-| 5.4 | `inference/zerogpu_app.py` (Gradio `@spaces.GPU`, `/call/infer`) | Agent 3 | Pending verification | HF Space preview |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 5.1 | `src/lib/models.ts` manifest with `ModelAdapter` union and licences | Verified | `GET /api/models` 200 + list PASS; `npm test` → `models.ts` PASS |
+| 5.2 | `inference/contract.py` (`infer(...)` signature) | Verified | 15 Python tests PASS |
+| 5.3 | `inference/engine.py`, `inference/model_manifest.json`, `inference/download_models.py`, `inference/requirements.txt`, `inference/LICENSES.md` | Verified | `python -m py_compile` all files OK; pinned SHAs verified against HF/GitHub APIs; Real-ESRGAN CPU inference verified (64×64 → 256×256, std=88.50) |
+| 5.4 | `inference/zerogpu_app.py` (Gradio `@spaces.GPU`, `/call/infer`) | Verified (syntax) | `python -m py_compile` OK; HF Space not yet created (needs user HF account) |
 
 ## Phase 6 — FastAPI worker and CV engine
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 6.1 | `inference/api_app.py` (FastAPI `/infer`, `/health`) | Agent 4 | Pending verification | `python -m unittest inference.test_inference_contract -v` |
-| 6.2 | `inference/cv_engine.py` (Pillow/NumPy CV operations) | Agent 4 | Pending verification | Python tests |
-| 6.3 | `inference/test_inference_contract.py` | Agent 4 | Pending verification | CI Python job |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 6.1 | `inference/api_app.py` (FastAPI `/infer`, `/health`) | Verified | `python -m unittest discover -s inference -p 'test_*.py' -v` → 15 tests OK |
+| 6.2 | `inference/cv_engine.py` (Pillow/NumPy CV operations) | Verified | Same 15 tests OK |
+| 6.3 | `inference/test_inference_contract.py` | Verified | `Ran 15 tests ... OK` |
 
 ## Phase 7 — Frontend and showcase assets
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 7.1 | Landing, studio routes, components, auth UI (`/signin`, navbar menu, studio guard) per Contract §7 | Agent 1 | Pending verification | `npm run build` + manual flow |
-| 7.2 | `useJob` bounded polling (~180 s) surfaces `job.error` | Agent 1 | Pending verification | Agent 8 |
-| 7.3 | Tools reflect real `/api/models` availability | Agent 1 | Pending verification | Agent 8 |
-| 7.4 | `public/samples/*.jpg` for all 8 paths in `src/lib/samples.ts` | Agent 1 | Pending verification | File check + image load |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 7.1 | Landing, studio routes, components, auth UI | Verified (build/routes) | `node tests/smoke.mjs` → 15 pages 200, `/studio/nope` 404; `npm run build` clean |
+| 7.2 | `useJob` bounded polling (~180 s) surfaces `job.error` | Verified (code) | Source inspected; no live job executed (no provider) |
+| 7.3 | Tools reflect real `/api/models` availability | Verified (code) | Registry-driven; `/api/models` smoke PASS |
+| 7.4 | `public/samples/*.jpg` for all 8 paths in `src/lib/samples.ts` | Verified | 8 files committed; `/samples/ghibli-landscape.jpg` 200 PASS |
 
 ## Phase 8 — Deployment, CI and documentation
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 8.1 | `.github/workflows/ci.yml` (`npm ci`, typecheck, lint, test, build, Python contract test) | Agent 7 | Pending verification | GitHub Actions green run |
-| 8.2 | `README.md` (architecture, features, setup, workers, licences, storage/DB, auth, security, ₹0 limits) | Agent 7 | Pending verification | Doc review by Agent 0 |
-| 8.3 | `DEPLOYMENT.md` (GitHub + Vercel, `vercel env add`, preview-first, ZeroGPU Space, migrations) | Agent 7 | Pending verification | Doc review by Agent 0 |
-| 8.4 | `PROJECT_EXECUTION.md` (this checklist) | Agent 7 | Pending verification | Agent 0 |
-| 8.5 | `scripts/deploy-check.ps1` (optional helper) | Agent 7 | Pending verification | Local run |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 8.1 | `.github/workflows/ci.yml` (`npm ci`, typecheck, lint, test, build, Python contract + harness tests) | Pending remote run | Committed; GitHub Actions run not yet observed |
+| 8.2 | `README.md` reconciled with actual models/limits/paths | Verified | Doc review against `src/lib/models.ts` and `inference/model_manifest.json` |
+| 8.3 | `DEPLOYMENT.md` (GitHub + Vercel, env vars, preview-first, ZeroGPU Space, migrations) | Verified | Doc review; stale `drizzle.config.json` / health-mode notes corrected |
+| 8.4 | `PROJECT_EXECUTION.md` (this checklist) | Verified | Updated from observed results |
+| 8.5 | `scripts/deploy-check.ps1` | Verified (file) | Committed; not executed end-to-end |
 
 ## Phase 9 — QA and verification
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 9.1 | `tests/*.test.ts` and `scripts/verify-*.py` | Agent 8 | Pending verification | `npm run test` + Python verify scripts |
-| 9.2 | Full local check suite: typecheck, lint, tests, build, Python contract test | Agent 8 | Pending verification | Exact commands + results logged |
-| 9.3 | Security header verification (CSP, HSTS in prod, nosniff, frame deny) | Agent 8 | Pending verification | `curl -I` against running server |
-| 9.4 | Cross-user isolation / auth / upload validation checks | Agent 8 | Pending verification | Agent 8 report |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 9.1 | `tests/*.test.ts`, `tests/smoke.mjs`, `scripts/verify-*.py` | Verified | `npm test`: 10/10 pass; `node tests/smoke.mjs`: 35/35 PASS; `python -m unittest discover -s tests -p 'test_*.py' -v`: 3/3 OK |
+| 9.2 | Full local check suite | Verified | `npm run typecheck` clean; `npm run lint` 0 errors (9 `<img>` warnings); `npm test` 10/10; `npm run build` succeeded; `python -m unittest discover -s inference -p 'test_*.py' -v` 15/15 OK; `node tests/smoke.mjs` 35/35 PASS |
+| 9.3 | Security header verification | Verified (config) | `next.config.ts` inspected; live HTTP header check pending deployed URL |
+| 9.4 | Cross-user isolation / auth / upload validation checks | Verified (local) | `tests/api.integration.test.ts` PASS |
 
 ## Phase 10 — Deployment (preview → production)
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 10.1 | Vercel CLI browser login (`npx vercel login`) | Agent 0 | **Blocked / pending** | `npx vercel whoami` |
-| 10.2 | Create/link Vercel project `pixelsgen`; free Blob + optional Neon | Agent 0 + Agent 7 | Pending verification | Dashboard + `npx vercel env ls` |
-| 10.3 | Configure env vars (`AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `DATABASE_URL`, `HF_SPACE_URL` / `INFERENCE_URL`) | Agent 0 | Pending verification | `GET /api/health`, `GET /api/models` |
-| 10.4 | Deploy preview via `npx vercel` and smoke-test | Agent 0 + Agent 8 | Pending verification | Preview URL + smoke results |
-| 10.5 | Promote to production via `npx vercel --prod` | Agent 0 | Pending verification | Production URL + smoke results |
-| 10.6 | Push `main` to GitHub; verify Actions CI | Agent 0 | Pending verification | GitHub Actions run |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 10.1 | Vercel CLI browser login (`npx vercel login`) | **Blocked (user action)** | `npx --yes vercel@latest whoami` → `> Logged out.` |
+| 10.2 | Create/link Vercel project `pixelsgen`; free Blob + optional Neon | Blocked on 10.1 | Not started |
+| 10.3 | Configure env vars (`AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `DATABASE_URL`, `HF_SPACE_URL` / `INFERENCE_URL`) | Blocked on 10.1 | Not started |
+| 10.4 | Deploy preview via `npx vercel` and smoke-test | Blocked on 10.1 | Not started |
+| 10.5 | Promote to production via `npx vercel --prod` | Blocked on 10.1 | Not started |
+| 10.6 | Push `main` to GitHub; verify Actions CI | Push verified; CI pending | `git ls-remote origin refs/heads/main` → `e0469a7`; Actions run not yet observed |
 
 ## Phase 11 — Final audit and sign-off
 
-| # | Deliverable | Owner | Status | Verification |
-| --- | --- | --- | --- | --- |
-| 11.1 | No unexecuted test reported as passed; all evidence logged | Agent 8 | Pending verification | QA report |
-| 11.2 | Zero paid resources / zero unexpected spend | Agent 0 | Pending verification | Billing dashboards |
-| 11.3 | Documentation matches deployed behaviour | Agent 0 + Agent 7 | Pending verification | Final review |
+| # | Deliverable | Status | Verification |
+| --- | --- | --- | --- |
+| 11.1 | No unexecuted test reported as passed; all evidence logged | Verified locally | Exact commands/results recorded above; live deployment checks explicitly pending |
+| 11.2 | Zero paid resources / zero unexpected spend | Partially verified | No paid resources created by this workspace; Vercel/HF billing dashboards not yet accessible |
+| 11.3 | Documentation matches deployed behaviour | Pending | Docs match local code; must be re-checked after Vercel deployment |
 
 ---
 
-## Current blockers / open items
+## Current blockers / manual actions
 
-1. **`package-lock.json` not yet present** — `npm ci` in CI and Vercel requires it. Generate with `npm install` and commit.
-2. **Vercel CLI unauthenticated** — Agent 0 performs the interactive browser login (`npx vercel login`).
-3. **ZeroGPU Space not created** — requires Agent 0/user HF account (verified email, >30 days) and upload of `inference/`.
-4. **Drizzle config naming** — `drizzle.config.json` currently exists; switch to `drizzle.config.ts` only if Agent 5 explicitly requests removal of the JSON file.
-5. **Runtime verification pending** — Agent 8 / Agent 0 will confirm all `Pending verification` rows with exact commands and results.
+1. **Vercel CLI login (user/browser action):** `cd C:\Users\jishn\Downloads\build-pixelforge-ai-platform; npx --yes vercel@latest login`. Then verify exact account/team (`vercel whoami`), link `https://github.com/jishnu3010/pixelsgen.git`, set `AUTH_SECRET` (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), create free Vercel Blob and connect `BLOB_READ_WRITE_TOKEN`, deploy preview before production.
+2. **Hugging Face ZeroGPU Space (user account action):** create a free Gradio ZeroGPU Space and upload `inference/` + `app.py` per `DEPLOYMENT.md`; then set `HF_SPACE_URL` on Vercel for live GPU inference. Free quota: 2 min/day anonymous, 5 min/day free HF account.
+3. **Optional Neon Free Postgres:** only needed if `json-blob` concurrency is insufficient; set `DATABASE_URL` and run `npx drizzle-kit push` or apply `src/db/migrations/*.sql`.
+4. **No live generation verified:** without a configured provider, generation requests honestly return HTTP 503. Real CPU inference of one pinned checkpoint (Real-ESRGAN x4plus) was verified locally; SDXL/Qwen/BiRefNet require GPU weights.

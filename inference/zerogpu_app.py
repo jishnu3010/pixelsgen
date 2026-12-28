@@ -26,7 +26,11 @@ try:
 except ImportError:  # pragma: no cover - local dev without ZeroGPU SDK
     spaces = None
 
-from . import contract, engine
+try:
+    from . import contract, engine  # when imported as `inference.zerogpu_app`
+except ImportError:  # Hugging Face Space root (app.py imports zerogpu_app directly)
+    import contract  # type: ignore[no-redef]
+    import engine  # type: ignore[no-redef]
 
 LOGGER = logging.getLogger("pixelsgen.zerogpu")
 

@@ -23,7 +23,7 @@ A dark-first AI creative studio built with **Next.js 16 (App Router), React 19, 
 | My Creations / Favorites | Private library with search, task filter, favourite, details, download, delete, reopen |
 | Settings | Live model registry with real availability and reasons |
 | Accounts | Email + password registration and sign-in, HttpOnly session cookie, per-user ownership of jobs and creations |
-| Health | `GET /api/health` reports DB/storage mode and basic readiness |
+| Health | `GET /api/health` returns `{ "ok": true }` for liveness/readiness checks |
 
 Exact tool availability at runtime is driven by `GET /api/models` and the active inference provider(s). Unimplemented or unconfigured adapters are never advertised as ready.
 
@@ -53,7 +53,6 @@ Exact tool availability at runtime is driven by `GET /api/models` and the active
 │   ├── services/api.ts           Typed client for all endpoints
 │   ├── lib/
 │   │   ├── storage.ts            putObject/getObject/deleteObject/publicUrl (local | blob)
-│   │   ├── repository.ts         repo facade (postgres | json-blob)
 │   │   ├── auth.ts               scrypt password hashing, HMAC-signed sessions, CSRF guard
 │   │   ├── security.ts           magic-byte image validation, upstream error sanitisation
 │   │   ├── rate-limit.ts         In-memory / env-configurable rate limiting
@@ -66,7 +65,8 @@ Exact tool availability at runtime is driven by `GET /api/models` and the active
 │   │   └── studio-modes.ts       Shared mode / brief / format configuration
 │   └── db/
 │       ├── schema.ts             Drizzle schema (users, sessions, jobs, creations)
-│       └── index.ts              Lazy `pg` pool, only when DATABASE_URL is set
+│       ├── repository.ts         repo facade (postgres | json-blob)
+│       └── index.ts              Re-exports active `repo` facade and schema types
 ├── inference/                    Python inference worker (FastAPI + Gradio ZeroGPU)
 │   ├── contract.py               Shared `infer(...)` signature
 │   ├── engine.py                 Diffusers / restoration engine
@@ -95,12 +95,12 @@ Exact tool availability at runtime is driven by `GET /api/models` and the active
 
 | Operation | Free worker requirement |
 | --- | --- |
-| `text-to-image` | SDXL / SD 1.5 Diffusers pipeline |
-| `image-to-image` | SDXL img2img / ControlNet pipeline |
-| `inpaint` | SD 1.5 Inpainting / SDXL inpaint pipeline |
-| `background-remove` | BiRefNet (or OpenCV fallback if implemented in `cv_engine.py`) |
-| `upscale` | Real-ESRGAN |
-| `restore` / `face-enhance` | GFPGAN / restoration pipeline |
+| `text-to-image` | SDXL Base 1.0 (`stabilityai/stable-diffusion-xl-base-1.0`, OpenRAIL++) |
+| `image-to-image` | SDXL Base 1.0 img2img or Qwen Image Edit |
+| `inpaint` | Qwen Image Edit (`Qwen/Qwen-Image-Edit`, Apache-2.0) |
+| `background-remove` | BiRefNet (`ZhengPeng7/BiRefNet`, MIT, `trust_remote_code`) |
+| `upscale` / `restore` | Real-ESRGAN x4plus (`xinntao/Real-ESRGAN` v0.1.0, BSD-3-Clause source) |
+| `face-enhance` | **Unsupported** — GFPGAN excluded for non-commercial weight clauses; returns 503 |
 
 ---
 
@@ -179,7 +179,7 @@ FastAPI route: `POST /infer` accepts JSON `{ operation, prompt, negativePrompt?,
 
 ### Option B — Hugging Face ZeroGPU Gradio Space
 
-Free GPU access via `inference/zerogpu_app.py` (Gradio SDK 4+, `@spaces.GPU`).
+Free GPU access via `inference/zerogpu_app.py` (Gradio SDK 5, `@spaces.GPU`).
 
 1. Create a **new Space** on Hugging Face: SDK **Gradio**, hardware **ZeroGPU** (free personal accounts in good standing can host up to 2 ZeroGPU Spaces with a verified email and an account older than 30 days).
 2. Upload the `inference/` directory as the Space root (`app.py` entrypoint pointing to `zerogpu_app:demo`, plus `requirements.txt`, `contract.py`, `engine.py`, `cv_engine.py`).
@@ -203,17 +203,15 @@ Set `OPENAI_API_KEY` (and optionally `OPENAI_IMAGE_MODEL`). This incurs OpenAI u
 
 Model weights are **not committed** to the repository (`checkpoints/` is git-ignored). Download them yourself from the upstream sources and accept their licences before use.
 
-| Model ID | Operation(s) | Upstream source | Licence |
+| Model ID | Operation(s) | Upstream source (pinned revision / SHA-256) | Licence |
 | --- | --- | --- | --- |
-| `sdxl-base-1.0` | `text-to-image`, `image-to-image` | `stabilityai/stable-diffusion-xl-base-1.0` | CreativeML Open RAIL++-M |
-| `sd-inpainting-1.5` | `inpaint` | `sd-legacy/stable-diffusion-inpainting` | CreativeML Open RAIL-M |
-| `controlnet-canny` | `image-to-image` (edge guidance) | `lllyasviel/sd-controlnet-canny` | CreativeML OpenRAIL-M |
-| `birefnet` | `background-remove` | `ZhengPeng7/BiRefNet` | MIT |
-| `realesrgan-x4plus` | `upscale` | `xinntao/Real-ESRGAN` | Apache-2.0 |
-| `gfpgan-v1.4` | `restore`, `face-enhance` | `TencentARC/GFPGAN` | Apache-2.0 |
+| `sdxl-base-1.0` | `text-to-image`, `image-to-image` | `stabilityai/stable-diffusion-xl-base-1.0` @ `462165984030d82259a11f4367a4eed129e94a7b` | CreativeML OpenRAIL++ |
+| `qwen-image-edit` | `image-to-image`, `inpaint` | `Qwen/Qwen-Image-Edit` @ `ac7f9318f633fc4b5778c59367c8128225f1e3de` | Apache-2.0 |
+| `birefnet` | `background-remove` | `ZhengPeng7/BiRefNet` @ `ee8863f3d5a45cee9a24359528309b5b8b8ced06` | MIT (`trust_remote_code`) |
+| `realesrgan-x4plus` | `upscale`, `restore` | `xinntao/Real-ESRGAN` v0.1.0 `RealESRGAN_x4plus.pth` @ `4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1` | BSD-3-Clause source (verify weight terms before commercial redistribution) |
 | `openai-gpt-image` | `text-to-image`, `image-to-image`, `inpaint` | OpenAI Images API | Proprietary / OpenAI API Terms (paid opt-in) |
 
-The Open RAIL licences include use restrictions; review them before deploying publicly. See `src/lib/models.ts` for the live registry and `GET /api/models` for runtime availability.
+GFPGAN v1.4, FLUX.1-schnell, SD 1.5 inpainting, ControlNet and ai-forever/Real-ESRGAN were evaluated and rejected; see `inference/LICENSES.md` and `inference/model_manifest.json` for exact reasons. The Open RAIL licence includes use restrictions; review them before deploying publicly. See `src/lib/models.ts` for the live registry and `GET /api/models` for runtime availability.
 
 ---
 
@@ -240,7 +238,7 @@ npm run build
 python -m unittest inference.test_inference_contract -v
 ```
 
-With a local server running (`npm run start`), smoke-test endpoints with `npm run test:smoke` (or `BASE_URL=http://localhost:3000 bash tests/smoke.sh`).
+With a local server running (`npm run start`), smoke-test endpoints with `npm run test:smoke` (cross-platform Node; `BASE_URL` overrides `http://localhost:3000`). Python checks: `python -m unittest discover -s inference -p 'test_*.py' -v` and `python -m unittest discover -s tests -p 'test_*.py' -v`.
 
 CI runs the same checks on every push and pull request via `.github/workflows/ci.yml`.
 
@@ -266,7 +264,7 @@ Short version:
 | --- | --- | --- |
 | Vercel Hobby | 100 GB bandwidth/mo, 300 s function duration | No paid add-ons; avoid paid integrations and team seats |
 | Vercel Blob | 1 GB storage | Each 1024×1024 PNG is ~1–3 MB; delete old creations or use cleanup |
-| Neon Free Postgres | 100 compute-hours/mo, 0.5 GB storage | Scales to zero when idle |
+| Neon Free Postgres | 100 compute-hours/mo, 1 GB storage, 5 GB egress | Scales to zero when idle |
 | HF ZeroGPU | 2 min/day anonymous, 5 min/day free account | Shared GPU queues; quota applies per visitor or token owner |
 | GitHub Actions | 2,000 min/mo (public repos) | CI uses standard runners only |
 

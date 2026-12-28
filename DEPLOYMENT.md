@@ -139,7 +139,7 @@ npx vercel
 ```
 
 On the preview URL:
-1. Open `/api/health` and check the reported storage/DB mode.
+1. Open `/api/health` and confirm `{"ok":true}` (200).
 2. Open `/api/models` and verify that your configured provider is listed as `available: true` with a real `reason`.
 3. Register a test account at `/signin`, sign in, and generate one image (if a provider is configured).
 4. Check the gallery, download, favourite, and sign-out flows.
@@ -164,10 +164,14 @@ Requires a Hugging Face account with verified email and age > 30 days (free pers
 1. Go to `https://huggingface.co/spaces` → **New Space**.
 2. Name it e.g. `pixelsgen-worker`, choose **Gradio** SDK, visibility **Public** (or Private if you will set `HF_TOKEN`).
 3. Create the Space (starts on free CPU Basic).
-4. Upload the contents of the repository's `inference/` directory to the **root** of the Space repository:
-   - `zerogpu_app.py` (contains the Gradio `demo` with `@spaces.GPU`)
-   - `contract.py`, `engine.py`, `cv_engine.py`
-   - `requirements.txt` (and `README.md` / `app.py` if the Space requires an `app.py` entrypoint — point it at `from zerogpu_app import demo; demo.launch()`)
+4. Push the repository's `inference/` directory into the Space repository (as `inference/`) and add an `app.py` at the Space root:
+   ```python
+   from inference.zerogpu_app import demo
+
+   if __name__ == "__main__":
+       demo.launch()
+   ```
+   Include `inference/model_manifest.json`, `inference/contract.py`, `inference/engine.py`, `inference/cv_engine.py`, `inference/zerogpu_app.py` and `inference/requirements.txt`. `zerogpu_app.py` exposes `demo` (Gradio `gr.Interface` with `@spaces.GPU` on `infer`) and the programmatic `/call/infer` API.
 5. In Space **Settings → Hardware**, select **ZeroGPU** (free). Aim for `large` GPU size and short `@spaces.GPU(duration=...)` values to conserve quota.
 6. Wait for the build to finish and check **Logs** for runtime errors. Test the Gradio `/call/infer` endpoint from the Space's "Use via API" panel.
 7. Add `HF_SPACE_URL=https://<your-username>-pixelsgen-worker.hf.space` to Vercel (Production and Preview). Optionally add `HF_TOKEN` for a private Space.
@@ -202,7 +206,7 @@ The `json-blob` mode needs **no migrations**. For Neon / Postgres:
    $env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DB?sslmode=require"
    ```
 
-2. Drizzle config is `drizzle.config.json` (or `drizzle.config.ts` if Agent 5 replaces it). Push the schema from `src/db/schema.ts`:
+2. Drizzle config is `drizzle.config.ts` (or apply the checked-in SQL migrations in `src/db/migrations/`). Push the schema from `src/db/schema.ts`:
 
    ```powershell
    npx drizzle-kit push

@@ -18,7 +18,11 @@ import io
 import logging
 from typing import Any
 
-from . import contract, cv_engine
+try:
+    from . import contract, cv_engine
+except ImportError:  # flat Hugging Face Space root
+    import contract  # type: ignore[no-redef]
+    import cv_engine  # type: ignore[no-redef]
 
 LOGGER = logging.getLogger("pixelsgen.engine")
 

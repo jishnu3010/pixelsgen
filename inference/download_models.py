@@ -22,7 +22,10 @@ from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
 
-from . import contract
+try:
+    from . import contract
+except ImportError:  # standalone script in a Hugging Face Space root
+    import contract  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parent
 CHECKPOINTS = ROOT / "checkpoints"
