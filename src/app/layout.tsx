@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PixelForge AI — Your Imagination, Powered by AI",
+  title: "PIXELSGEN — Your Imagination, Powered by AI",
   description:
     "Create stunning images, transform photographs, and bring your ideas to life with one creative AI studio.",
 };

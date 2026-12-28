@@ -1,6 +1,6 @@
 import { CreativeGallery, FinalCTA, PageHero } from "@/components/landing/sections";
 
-export const metadata = { title: "Explore — PixelForge AI" };
+export const metadata = { title: "Explore — PIXELSGEN" };
 
 export default function ExplorePage() {
   return (

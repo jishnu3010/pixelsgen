@@ -43,7 +43,7 @@ export function Sidebar({ active, open, onClose }: { active: StudioModeId; open:
         )}
       >
         <div className="flex h-16 items-center justify-between px-5">
-          <Link href="/" aria-label="PixelForge AI home">
+          <Link href="/" aria-label="PIXELSGEN home">
             <Logo />
           </Link>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/5 lg:hidden" aria-label="Close menu">

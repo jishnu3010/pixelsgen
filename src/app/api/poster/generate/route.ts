@@ -1,13 +1,18 @@
-import { jsonError, readJson } from "@/lib/http";
+﻿import { jsonError, readJson } from "@/lib/http";
 import { submitPoster } from "@/lib/pipelines";
+import { requireUser, requireSameOrigin } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
-/** POST /api/poster/generate — JSON: { brief: {format, headline, brand, message, style}, count, quality, model }. */
 export async function POST(req: Request) {
   try {
+    requireSameOrigin(req);
+    const user = await requireUser();
+    const rl = await checkRateLimit(`poster:${user.id}`, { limit: 20, windowMs: 60_000 });
+    if (!rl.allowed) return Response.json({ error: "Too many requests. Please wait and try again." }, { status: 429, headers: { "Retry-After": String(rl.retryAfter) } });
     const body = await readJson(req);
-    const job = await submitPoster(body);
+    const job = await submitPoster(body, user.id);
     return Response.json(job, { status: 202 });
   } catch (err) {
     return jsonError(err);

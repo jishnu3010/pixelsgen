@@ -1,0 +1,20 @@
+# PIXELSGEN inference worker (Python 3.11+; tested on 3.14 for CPU CV tests)
+# Install CUDA-matched torch/torchvision first on GPU hosts:
+#   pip install --index-url https://download.pytorch.org/whl/cu124 torch torchvision
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+pydantic>=2.7,<3
+Pillow>=10.4,<13
+numpy>=1.26,<3
+safetensors>=0.4,<1
+# Heavy dependencies only required when real checkpoints are installed:
+torch>=2.3
+torchvision>=0.18
+diffusers>=0.33
+transformers>=4.45
+accelerate>=0.34
+sentencepiece>=0.2
+# ZeroGPU Space only (Gradio SDK):
+gradio>=5.0,<6
+spaces>=0.2
+huggingface_hub>=0.25

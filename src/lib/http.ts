@@ -1,4 +1,5 @@
 import { ASPECT_RATIOS, QUALITIES, type AspectRatio, type Quality } from "./studio-modes";
+import { sanitizeUpstreamError, validateImageUpload } from "./security";
 
 export class AppError extends Error {
   status: number;
@@ -10,6 +11,7 @@ export class AppError extends Error {
 }
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_JSON_BYTES = 256 * 1024;
 export const ALLOWED_IMAGE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -20,6 +22,8 @@ export interface ImageUpload {
   bytes: Buffer;
   mime: string;
   name: string;
+  width?: number;
+  height?: number;
 }
 
 export interface GenSettings {
@@ -36,13 +40,31 @@ export function jsonError(err: unknown): Response {
     return Response.json({ error: err.message }, { status: err.status });
   }
   console.error(err);
-  return Response.json({ error: "Unexpected server error. Check the server logs." }, { status: 500 });
+  return Response.json({ error: "Unexpected server error." }, { status: 500 });
+}
+
+function sanitizeMessage(message: string): string {
+  try {
+    return sanitizeUpstreamError(message);
+  } catch {
+    return "Request failed.";
+  }
 }
 
 export async function readJson(req: Request): Promise<Record<string, unknown>> {
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BYTES) {
+    throw new AppError("Request body is too large.", 413);
+  }
+  const text = await req.text().catch(() => {
+    throw new AppError("Request body must be valid JSON.", 400);
+  });
+  if (Buffer.byteLength(text, "utf8") > MAX_JSON_BYTES) {
+    throw new AppError("Request body is too large.", 413);
+  }
   let body: unknown;
   try {
-    body = await req.json();
+    body = text ? JSON.parse(text) : {};
   } catch {
     throw new AppError("Request body must be valid JSON.", 400);
   }
@@ -81,10 +103,14 @@ export async function readUpload(
   }
   if (value.size === 0) throw new AppError(`${label} is empty.`, 400);
   if (value.size > MAX_UPLOAD_BYTES) throw new AppError(`${label} exceeds the 10 MB limit.`, 413);
+  const bytes = Buffer.from(await value.arrayBuffer());
+  const validated = validateImageUpload(bytes, value.type, label);
   return {
-    bytes: Buffer.from(await value.arrayBuffer()),
-    mime: value.type,
-    name: value.name || `image.${ALLOWED_IMAGE_TYPES[value.type]}`,
+    bytes: validated.bytes,
+    mime: validated.mime,
+    name: value.name || `image.${ALLOWED_IMAGE_TYPES[validated.mime] ?? "png"}`,
+    width: validated.width,
+    height: validated.height,
   };
 }
 
@@ -105,6 +131,12 @@ export function parseSettings(body: Record<string, unknown>): GenSettings {
     negativePrompt: readText(body.negativePrompt, 1000),
     style: style && style !== "none" ? style : undefined,
   };
+}
+
+export function safeErrorMessage(err: unknown, fallback = "Request failed."): string {
+  if (err instanceof AppError) return sanitizeMessage(err.message) || fallback;
+  if (err instanceof Error) return sanitizeMessage(err.message) || fallback;
+  return fallback;
 }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

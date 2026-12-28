@@ -82,7 +82,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span className="font-semibold tracking-tight text-zinc-50">
-          PixelForge <span className="text-amber-300">AI</span>
+          PIXELSGEN
         </span>
       )}
     </span>

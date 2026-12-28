@@ -1,13 +1,9 @@
-import { db } from "@/db";
-import { sql } from "drizzle-orm";
+import { NextResponse } from 'next/server';
 
-export const dynamic = "force-dynamic";
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
+/** GET /api/health — simple health check */
 export async function GET() {
-  try {
-    await db.execute(sql`select 1`);
-    return Response.json({ ok: true });
-  } catch {
-    return Response.json({ ok: false }, { status: 500 });
-  }
+  return NextResponse.json({ ok: true });
 }

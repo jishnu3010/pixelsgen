@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "generated_by": "Agent 0 integration — verified via Hugging Face Models API and official GitHub releases on 2026-12-27",
+  "operations": [
+    "text-to-image",
+    "image-to-image",
+    "inpaint",
+    "background-remove",
+    "upscale",
+    "restore",
+    "face-enhance"
+  ],
+  "hosting": {
+    "free_recommended": "Hugging Face ZeroGPU Gradio Space (large = 48 GB VRAM, 50 GB disk, max 2 Spaces for eligible free personal accounts; Gradio SDK only, @spaces.GPU, no standalone FastAPI on ZeroGPU)",
+    "self_hosted": "FastAPI worker (inference/api_app.py) on owned CUDA GPU or paid HF Space",
+    "zero_gpu_quotas_per_visitor": {
+      "anonymous": "2 min/day",
+      "free_hf_account": "5 min/day",
+      "pro_hf_account": "40 min/day"
+    }
+  },
+  "models": [
+    {
+      "id": "sdxl-base-1.0",
+      "name": "Stable Diffusion XL Base 1.0",
+      "source": "huggingface",
+      "repo": "stabilityai/stable-diffusion-xl-base-1.0",
+      "revision": "462165984030d82259a11f4367a4eed129e94a7b",
+      "files": ["model_index.json", "sd_xl_base_1.0.safetensors", "text_encoder/", "text_encoder_2/", "tokenizer/", "tokenizer_2/", "unet/", "vae/", "scheduler/"],
+      "license": "openrail++",
+      "license_url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md",
+      "size_bytes": 10270077736,
+      "vram_gb": 10,
+      "operations": ["text-to-image", "image-to-image"],
+      "commercial_use": "Permitted under CreativeML OpenRAIL++ with usage restrictions (no illegal/abusive content, no medical/legal advice, attribution of generated content).",
+      "hosting": ["ZeroGPU large", "CUDA worker"],
+      "requires_auth": false,
+      "checkpoint_path": "checkpoints/sdxl-base-1.0",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0"
+    },
+    {
+      "id": "qwen-image-edit",
+      "name": "Qwen Image Edit",
+      "source": "huggingface",
+      "repo": "Qwen/Qwen-Image-Edit",
+      "revision": "ac7f9318f633fc4b5778c59367c8128225f1e3de",
+      "files": ["model_index.json", "transformer/", "text_encoder/", "tokenizer/", "processor/", "vae/", "scheduler/"],
+      "license": "apache-2.0",
+      "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "size_bytes": 40861226767,
+      "vram_gb": 44,
+      "operations": ["image-to-image", "inpaint"],
+      "commercial_use": "Permitted under Apache-2.0.",
+      "hosting": ["ZeroGPU large (tight fit)", "ZeroGPU xlarge", "CUDA >=48GB"],
+      "requires_auth": false,
+      "checkpoint_path": "checkpoints/qwen-image-edit",
+      "url": "https://huggingface.co/Qwen/Qwen-Image-Edit"
+    },
+    {
+      "id": "birefnet",
+      "name": "BiRefNet Background Matting",
+      "source": "huggingface",
+      "repo": "ZhengPeng7/BiRefNet",
+      "revision": "ee8863f3d5a45cee9a24359528309b5b8b8ced06",
+      "files": ["config.json", "model.safetensors", "birefnet.py", "BiRefNet_config.py"],
+      "license": "mit",
+      "license_url": "https://opensource.org/license/mit",
+      "size_bytes": 444473596,
+      "vram_gb": 4,
+      "operations": ["background-remove"],
+      "commercial_use": "Permitted under MIT. Custom code (auto_map) executes repository Python; pin to the exact revision above and review code before use.",
+      "hosting": ["ZeroGPU large", "CPU Basic", "CUDA worker"],
+      "requires_auth": false,
+      "requires_trust_remote_code": true,
+      "checkpoint_path": "checkpoints/birefnet",
+      "url": "https://huggingface.co/ZhengPeng7/BiRefNet"
+    },
+    {
+      "id": "realesrgan-x4plus",
+      "name": "Real-ESRGAN x4plus",
+      "source": "github-release",
+      "repo": "xinntao/Real-ESRGAN",
+      "revision": "v0.1.0",
+      "files": ["RealESRGAN_x4plus.pth"],
+      "download_url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+      "sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1",
+      "license": "BSD-3-Clause (upstream source code; weight terms not separately enumerated in release)",
+      "license_url": "https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE",
+      "size_bytes": 67040989,
+      "vram_gb": 4,
+      "operations": ["upscale", "restore"],
+      "commercial_use": "Upstream code is BSD-3-Clause; verify weight redistribution terms with rights holder before commercial distribution.",
+      "hosting": ["ZeroGPU large", "CPU worker", "CUDA worker"],
+      "requires_auth": false,
+      "checkpoint_path": "checkpoints/RealESRGAN_x4plus.pth",
+      "url": "https://github.com/xinntao/Real-ESRGAN"
+    }
+  ],
+  "rejected_candidates": [
+    {
+      "name": "GFPGAN v1.4",
+      "reason": "Apache-2.0 except bundled DFDNet (CC BY-NC-SA 4.0) and StyleGAN2/NVIDIA non-commercial clauses; excluded to keep commercial-use permissions clean."
+    },
+    {
+      "name": "black-forest-labs/FLUX.1-schnell",
+      "reason": "Apache-2.0 but auto-gated (requires accepted terms + HF token) and 23.78 GB; viable alternative if a smaller T2I Space is preferred over SDXL, but adds gating friction and disk pressure alongside Qwen-Image-Edit."
+    },
+    {
+      "name": "stable-diffusion-v1-5/stable-diffusion-inpainting & lllyasviel/sd-controlnet-canny",
+      "reason": "SD 1.5 architecture is incompatible with registered SDXL base; keeping a second base family would duplicate encoders/VAE and Space disk. Qwen-Image-Edit covers instruction editing and masked inpainting."
+    },
+    {
+      "name": "timothybrooks/instruct-pix2pix",
+      "reason": "Smaller (~5 GB) but older SD 1.5-based edit quality; superseded by Qwen-Image-Edit for instruction editing."
+    },
+    {
+      "name": "BRIA AI RMBG / Segment Anything (SAM)",
+      "reason": "BiRefNet (MIT, 444 MB) provides higher-quality alpha matting for the required transparent cut-out use case with a simpler license and footprint."
+    },
+    {
+      "name": "IP-Adapter / SDXL ControlNet",
+      "reason": "Optional future reference/structure guidance; deferred to avoid exceeding 50 GB Space disk and to keep the initial inference path verifiable."
+    },
+    {
+      "name": "ai-forever/Real-ESRGAN",
+      "reason": "Model card has no explicit licence for weights and its .pth format differs from xinntao/Real-ESRGAN; official xinntao BSD-3-Clause release selected instead."
+    }
+  ]
+}

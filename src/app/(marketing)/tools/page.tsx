@@ -1,6 +1,6 @@
 import { HowItWorks, PageHero, ToolsGrid } from "@/components/landing/sections";
 
-export const metadata = { title: "AI Tools — PixelForge AI" };
+export const metadata = { title: "AI Tools — PIXELSGEN" };
 
 export default function ToolsPage() {
   return (

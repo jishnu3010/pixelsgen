@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { Badge, LinkButton, cx } from "@/components/ui";
 import { PageHero } from "@/components/landing/sections";
 
-export const metadata = { title: "Pricing — PixelForge AI" };
+export const metadata = { title: "Pricing — PIXELSGEN" };
 
 const PLANS = [
   {

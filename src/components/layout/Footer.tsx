@@ -56,8 +56,8 @@ export function Footer() {
       </div>
       <div className="border-t border-white/[0.06]">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-zinc-600 sm:flex-row sm:justify-between lg:px-8">
-          <p>© {new Date().getFullYear()} PixelForge AI. All rights reserved.</p>
-          <p>Sample artwork in this site was generated for PixelForge AI. Ghibli-inspired styles are original and not affiliated with any studio.</p>
+          <p>© {new Date().getFullYear()} PIXELSGEN. All rights reserved.</p>
+          <p>Sample artwork in this site was created for PIXELSGEN. Ghibli-inspired styles are original and not affiliated with any studio.</p>
         </div>
       </div>
     </footer>

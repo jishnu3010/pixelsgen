@@ -1,4 +1,4 @@
-// Typed client for the PixelForge API routes.
+// Typed client for the PIXELSGEN API routes.
 import type { ModelStatus } from "@/lib/models";
 import type { Interpretation } from "@/lib/prompt";
 

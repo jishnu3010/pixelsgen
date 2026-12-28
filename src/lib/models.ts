@@ -17,7 +17,7 @@ export type ModelCategory =
   | "super-resolution"
   | "face-restoration";
 
-export type ModelAdapter = "openai-images" | "local-diffusers" | "local-segmentation" | "local-upscaler" | "local-face";
+export type ModelAdapter = "openai-images" | "http-worker" | "hf-zerogpu";
 
 export interface ModelSpec {
   id: string;
@@ -36,8 +36,8 @@ export interface ModelStatus extends ModelSpec {
   reason: string;
 }
 
-/** Adapters that have working code in this build. Others are reserved integration points. */
-const IMPLEMENTED_ADAPTERS: ModelAdapter[] = ["openai-images"];
+/** Adapters that have working code in this build (HTTP adapters are implemented in providers.ts; availability is gated on env). */
+const IMPLEMENTED_ADAPTERS: ModelAdapter[] = ["openai-images", "http-worker", "hf-zerogpu"];
 
 const REGISTRY: ModelSpec[] = [
   {
@@ -52,57 +52,46 @@ const REGISTRY: ModelSpec[] = [
   },
   {
     id: "sdxl-base-1.0",
-    name: "SDXL Base 1.0 (local)",
-    description: "Local Diffusers text-to-image checkpoint with negative prompts.",
+    name: "SDXL Base 1.0 (local worker)",
+    description: "Local worker (FastAPI/HF Space) text-to-image checkpoint with negative prompts.",
     categories: ["text-to-image"],
     capabilities: ["Text-to-image", "Negative prompts", "Local / private"],
-    adapter: "local-diffusers",
+    adapter: "http-worker",
     checkpointPath: "checkpoints/sdxl-base-1.0",
-    requiredEnv: ["LOCAL_DIFFUSERS_URL"],
+    requiredEnv: ["INFERENCE_URL"],
     vramGB: 10,
   },
   {
-    id: "sd-inpainting-1.5",
-    name: "SD Inpainting (local)",
-    description: "Local inpainting checkpoint for mask-based object removal and addition.",
-    categories: ["inpainting"],
-    capabilities: ["Masked inpainting"],
-    adapter: "local-diffusers",
-    checkpointPath: "checkpoints/sd-inpainting",
-    requiredEnv: ["LOCAL_DIFFUSERS_URL"],
-    vramGB: 6,
-  },
-  {
-    id: "controlnet-canny",
-    name: "ControlNet Canny (local)",
-    description: "Structure-preserving image-to-image guided by edges.",
-    categories: ["controlnet", "image-to-image"],
-    capabilities: ["Structure preservation", "Pose / edge guidance"],
-    adapter: "local-diffusers",
-    checkpointPath: "checkpoints/controlnet-canny",
-    requiredEnv: ["LOCAL_DIFFUSERS_URL"],
-    vramGB: 8,
+    id: "qwen-image-edit",
+    name: "Qwen Image Edit (HF ZeroGPU)",
+    description: "Instruction-based editing and masked inpainting from a Hugging Face Space.",
+    categories: ["image-to-image", "inpainting"],
+    capabilities: ["Instruction editing", "Masked inpainting", "Hugging Face Spaces"],
+    adapter: "hf-zerogpu",
+    checkpointPath: "checkpoints/qwen-image-edit",
+    requiredEnv: ["HF_SPACE_URL"],
+    vramGB: 44,
   },
   {
     id: "birefnet",
-    name: "BiRefNet (background matting)",
+    name: "BiRefNet (background matting, local worker)",
     description: "Precise foreground segmentation for true transparent cut-outs.",
     categories: ["background-removal"],
     capabilities: ["Alpha matte", "Transparent PNG output"],
-    adapter: "local-segmentation",
+    adapter: "http-worker",
     checkpointPath: "checkpoints/birefnet",
-    requiredEnv: ["LOCAL_SEGMENTATION_URL"],
+    requiredEnv: ["INFERENCE_URL"],
     vramGB: 4,
   },
   {
     id: "realesrgan-x4plus",
-    name: "Real-ESRGAN x4plus",
+    name: "Real-ESRGAN x4plus (local worker)",
     description: "Super-resolution upscaling for sharper, larger exports.",
     categories: ["super-resolution"],
     capabilities: ["4x upscaling", "Detail enhancement"],
-    adapter: "local-upscaler",
+    adapter: "http-worker",
     checkpointPath: "checkpoints/RealESRGAN_x4plus.pth",
-    requiredEnv: ["LOCAL_UPSCALER_URL"],
+    requiredEnv: ["INFERENCE_URL"],
     vramGB: 4,
   },
   {
@@ -111,9 +100,9 @@ const REGISTRY: ModelSpec[] = [
     description: "Face restoration for portraits.",
     categories: ["face-restoration"],
     capabilities: ["Face restoration"],
-    adapter: "local-face",
+    adapter: "http-worker",
     checkpointPath: "checkpoints/GFPGANv1.4.pth",
-    requiredEnv: ["LOCAL_FACE_URL"],
+    requiredEnv: ["INFERENCE_URL"],
     vramGB: 3,
   },
 ];

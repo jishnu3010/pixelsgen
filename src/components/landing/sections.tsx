@@ -44,7 +44,7 @@ export function Hero() {
     setHandoffBusy(true);
     try {
       const dataUrl = await downscaleToDataUrl(file);
-      sessionStorage.setItem("pixelforge:handoff", dataUrl);
+      sessionStorage.setItem("pixelsgen:handoff", dataUrl);
       const value = prompt.trim();
       router.push(value ? `/studio/edit?prompt=${encodeURIComponent(value)}` : "/studio/edit");
     } catch (err) {
@@ -189,7 +189,7 @@ export function CreativeGallery() {
   return (
     <section className="mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">
       <motion.div {...fadeUp}>
-        <SectionTitle eyebrow="Creative examples" title="Made with PixelForge" subtitle="Portraits, illustrations, photography, products, posters and logos, all created inside the studio." />
+        <SectionTitle eyebrow="Creative examples" title="Made with PIXELSGEN" subtitle="Portraits, illustrations, photography, products, posters and logos, all created inside the studio." />
       </motion.div>
       <div className="mt-8 flex flex-wrap justify-center gap-2">
         {["All", ...SAMPLE_CATEGORIES].map((c) => (

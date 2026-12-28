@@ -108,16 +108,16 @@ export function StudioApp({ mode }: { mode: StudioModeId }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const initialPrompt = params.get("prompt");
-    if (initialPrompt) setPrompt(initialPrompt.slice(0, 2000));
+    if (initialPrompt) queueMicrotask(() => setPrompt(initialPrompt.slice(0, 2000)));
     const sourceId = params.get("source");
     if (sourceId) {
       creationToFile(sourceId, `creation-${sourceId.slice(0, 8)}.png`)
         .then(setSourceFile)
         .catch(() => setFormError("Could not open that creation."));
     }
-    const handoff = sessionStorage.getItem("pixelforge:handoff");
+    const handoff = sessionStorage.getItem("pixelsgen:handoff");
     if (handoff) {
-      sessionStorage.removeItem("pixelforge:handoff");
+      sessionStorage.removeItem("pixelsgen:handoff");
       urlToFile(handoff, "upload.jpg")
         .then(setSourceFile)
         .catch(() => setFormError("Could not load the image you uploaded."));
@@ -130,8 +130,8 @@ export function StudioApp({ mode }: { mode: StudioModeId }) {
   const maskCount = strokes.length;
   useEffect(() => {
     if (!cfg.promptable || !prompt.trim()) {
-      setLiveInterp(null);
-      return;
+      const timer = setTimeout(() => setLiveInterp(null), 0);
+      return () => clearTimeout(timer);
     }
     const timer = setTimeout(() => {
       api
@@ -435,7 +435,7 @@ export function StudioApp({ mode }: { mode: StudioModeId }) {
 
             {cfg.id === "product" && (
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.09] bg-zinc-900/70 p-3">
-                <p className="text-xs text-zinc-500">Keeps your product's shape, colors and labels while changing the setting and light.</p>
+                <p className="text-xs text-zinc-500">Keeps your product&apos;s shape, colors and labels while changing the setting and light.</p>
                 <Button variant="primary" onClick={submit} disabled={busy}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create product shot
                 </Button>

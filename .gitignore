@@ -1,9 +1,49 @@
-node_modules
-.next
+# Dependencies
+node_modules/
+
+# Build & framework output
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets (keep the template tracked)
 .env
+.env.*
+!.env.example
+
+# Generated images, uploads and local storage
+storage/
 generated/*
 !generated/.gitkeep
 uploads/*
 !uploads/.gitkeep
+
+# Local ML model checkpoints
 checkpoints/*
 !checkpoints/.gitkeep
+*.safetensors
+*.ckpt
+*.bin
+*.onnx
+*.gguf
+*.pth
+
+# Python caches / virtual environments
+inference/__pycache__/
+__pycache__/
+*.py[cod]
+*.pyc
+.venv/
+venv/
+
+# Tests & coverage
+coverage/
+.nyc_output/
+playwright-report/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log

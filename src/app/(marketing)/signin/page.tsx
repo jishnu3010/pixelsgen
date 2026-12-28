@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { Button, LinkButton, Logo } from "@/components/ui";
 
-export const metadata = { title: "Sign in — PixelForge AI" };
+export const metadata = { title: "Sign in — PIXELSGEN" };
 
 export default function SignInPage() {
   return (
@@ -10,7 +10,7 @@ export default function SignInPage() {
         <div className="flex justify-center">
           <Logo />
         </div>
-        <h1 className="mt-6 text-center text-xl font-semibold text-zinc-50">Sign in to PixelForge</h1>
+        <h1 className="mt-6 text-center text-xl font-semibold text-zinc-50">Sign in to PIXELSGEN</h1>
         <p className="mt-2 text-center text-sm text-zinc-500">Accounts are on the roadmap. For now the studio runs as a guest with a shared library on this server.</p>
 
         <form className="mt-7 space-y-3">

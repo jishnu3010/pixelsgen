@@ -20,7 +20,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-zinc-950/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
-        <Link href="/" aria-label="PixelForge AI home">
+        <Link href="/" aria-label="PIXELSGEN home">
           <Logo />
         </Link>
 
