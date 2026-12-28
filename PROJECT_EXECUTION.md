@@ -127,7 +127,7 @@ Central tracking board for the PIXELSGEN build. Statuses below record **commands
 | 10.3 | Configure env vars (`AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `DATABASE_URL`, `HF_SPACE_URL` / `INFERENCE_URL`) | Verified | `AUTH_SECRET` (Hidden Secret, Production/Preview/Development), `BLOB_READ_WRITE_TOKEN` (all environments), `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`; no paid/unnecessary keys |
 | 10.4 | Deploy preview and smoke-test | Verified | Vercel forced the new project's first deployment to be Production (user approved); afterwards entity-scoped repo fixed concurrent lost updates and Preview `https://pixelsgen-4oj56g6k2-jishnurachamalla-gmailcoms-projects.vercel.app` → `node tests/smoke.mjs` 35/35 ALL CHECKS PASSED |
 | 10.5 | Deploy production and verify live journeys | Verified | `https://pixelsgen.vercel.app` (final deployment `dpl_22BUAEq1jZ1jhp6qoSA54BU1i3Zx`); `/api/health` → `{"ok":true,"storage":"blob","repository":"json-blob","authSecret":true,"inferenceProvider":false}`; smoke 35/35 ALL CHECKS PASSED; concurrent signup `[201, 409, 409, 409]`; CSP/HSTS/X-Frame-Options/nosniff verified |
-| 10.6 | Push `main` to GitHub; verify Actions CI | Verified | `git ls-remote origin refs/heads/main` → `351d80a` (updated below); GitHub Actions runs #1–#3 all `success` |
+| 10.6 | Push `main` to GitHub; verify Actions CI | Verified | `git ls-remote origin refs/heads/main` → `b620238`; GitHub Actions runs #1–#5 all `success` (final run #5 `52228519256`: both jobs green); Git auto-deploys for `main` and `preview` both Ready |
 
 ## Phase 11 — Final audit and sign-off
 
