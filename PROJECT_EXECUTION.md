@@ -103,7 +103,7 @@ Central tracking board for the PIXELSGEN build. Statuses below record **commands
 
 | # | Deliverable | Status | Verification |
 | --- | --- | --- | --- |
-| 8.1 | `.github/workflows/ci.yml` (`npm ci`, typecheck, lint, test, build, Python contract + harness tests) | Pending remote run | Committed; GitHub Actions run not yet observed |
+| 8.1 | `.github/workflows/ci.yml` (`npm ci`, typecheck, lint, test, build, Python contract + harness tests) | Verified (remote) | GitHub Actions run #2 (`c67bc05`): both `Node / Next.js` and `Python inference contract` jobs `conclusion: success`; run #1 (`e0469a7`) also `success` |
 | 8.2 | `README.md` reconciled with actual models/limits/paths | Verified | Doc review against `src/lib/models.ts` and `inference/model_manifest.json` |
 | 8.3 | `DEPLOYMENT.md` (GitHub + Vercel, env vars, preview-first, ZeroGPU Space, migrations) | Verified | Doc review; stale `drizzle.config.json` / health-mode notes corrected |
 | 8.4 | `PROJECT_EXECUTION.md` (this checklist) | Verified | Updated from observed results |
@@ -127,7 +127,7 @@ Central tracking board for the PIXELSGEN build. Statuses below record **commands
 | 10.3 | Configure env vars (`AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `DATABASE_URL`, `HF_SPACE_URL` / `INFERENCE_URL`) | Blocked on 10.1 | Not started |
 | 10.4 | Deploy preview via `npx vercel` and smoke-test | Blocked on 10.1 | Not started |
 | 10.5 | Promote to production via `npx vercel --prod` | Blocked on 10.1 | Not started |
-| 10.6 | Push `main` to GitHub; verify Actions CI | Push verified; CI pending | `git ls-remote origin refs/heads/main` → `e0469a7`; Actions run not yet observed |
+| 10.6 | Push `main` to GitHub; verify Actions CI | Verified | `git ls-remote origin refs/heads/main` → `c67bc05`; GitHub Actions runs #1 and #2 both `success` |
 
 ## Phase 11 — Final audit and sign-off
 
