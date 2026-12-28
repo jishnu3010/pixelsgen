@@ -122,12 +122,12 @@ Central tracking board for the PIXELSGEN build. Statuses below record **commands
 
 | # | Deliverable | Status | Verification |
 | --- | --- | --- | --- |
-| 10.1 | Vercel CLI browser login (`npx vercel login`) | **Blocked (user action)** | `npx --yes vercel@latest whoami` → `> Logged out.` |
-| 10.2 | Create/link Vercel project `pixelsgen`; free Blob + optional Neon | Blocked on 10.1 | Not started |
-| 10.3 | Configure env vars (`AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `DATABASE_URL`, `HF_SPACE_URL` / `INFERENCE_URL`) | Blocked on 10.1 | Not started |
-| 10.4 | Deploy preview via `npx vercel` and smoke-test | Blocked on 10.1 | Not started |
-| 10.5 | Promote to production via `npx vercel --prod` | Blocked on 10.1 | Not started |
-| 10.6 | Push `main` to GitHub; verify Actions CI | Verified | `git ls-remote origin refs/heads/main` → `c67bc05`; GitHub Actions runs #1 and #2 both `success` |
+| 10.1 | Vercel CLI browser login (`npx vercel login`) | Verified | `npx --yes vercel@latest whoami` → `jishnurachamalla-3203`; team `jishnurachamalla-gmailcoms-projects` (`hobby`) |
+| 10.2 | Create/link Vercel project `pixelsgen`; free Blob + optional Neon | Verified | `jishnurachamalla-gmailcoms-projects/pixelsgen` (`prj_C6Fxanpd3WXx3KZBqtjSfXprbJ49`); Git `jishnu3010/pixelsgen (GitHub)` connected; free public Blob `pixelsgen-blob` (`store_g6oWtIfZpc9pKmte`, iad1) connected with static token; Neon not needed (`json-blob` mode) |
+| 10.3 | Configure env vars (`AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `DATABASE_URL`, `HF_SPACE_URL` / `INFERENCE_URL`) | Verified | `AUTH_SECRET` (Hidden Secret, Production/Preview/Development), `BLOB_READ_WRITE_TOKEN` (all environments), `BLOB_STORE_ID`, `BLOB_WEBHOOK_PUBLIC_KEY`; no paid/unnecessary keys |
+| 10.4 | Deploy preview and smoke-test | In progress | Vercel rejects a first Preview deployment on a new project (`first_deployment_production`), so Production was deployed first with explicit user approval; Preview deployment from `preview` branch is being verified |
+| 10.5 | Deploy production and verify live journeys | Verified | `https://pixelsgen.vercel.app` (deployment `dpl_BRZQgfhc4CP3E7Wjjds2vytd5s8X`, then Git auto-deploy `pixelsgen-gp3z8wcaz`); `BASE_URL=https://pixelsgen.vercel.app node tests/smoke.mjs` → 35/35 ALL CHECKS PASSED; security headers incl. CSP + HSTS verified |
+| 10.6 | Push `main` to GitHub; verify Actions CI | Verified | `git ls-remote origin refs/heads/main` → `351d80a`; GitHub Actions runs #1–#3 all `success` |
 
 ## Phase 11 — Final audit and sign-off
 
@@ -141,7 +141,7 @@ Central tracking board for the PIXELSGEN build. Statuses below record **commands
 
 ## Current blockers / manual actions
 
-1. **Vercel CLI login (user/browser action):** `cd C:\Users\jishn\Downloads\build-pixelforge-ai-platform; npx --yes vercel@latest login`. Then verify exact account/team (`vercel whoami`), link `https://github.com/jishnu3010/pixelsgen.git`, set `AUTH_SECRET` (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), create free Vercel Blob and connect `BLOB_READ_WRITE_TOKEN`, deploy preview before production.
-2. **Hugging Face ZeroGPU Space (user account action):** create a free Gradio ZeroGPU Space and upload `inference/` + `app.py` per `DEPLOYMENT.md`; then set `HF_SPACE_URL` on Vercel for live GPU inference. Free quota: 2 min/day anonymous, 5 min/day free HF account.
+1. **Live GPU inference (user account action):** no ZeroGPU Space or FastAPI worker is provisioned yet, so every generation request on the live site honestly returns HTTP 503. To enable ₹0 GPU generation, create a free Hugging Face Gradio ZeroGPU Space (`inference/` + `app.py` per `DEPLOYMENT.md`), then set `HF_SPACE_URL` on Vercel (Production + Preview). Free quota: 2 min/day anonymous, 5 min/day free HF account; SDXL (10.28 GB) and Qwen Image Edit (40.86 GB) must fit the 50 GB Space disk.
+2. **Vercel 2FA recommendation:** Vercel CLI advised enabling 2FA in a browser at `https://vercel.com/account/settings/authentication?setup=authenticator` (account owner action; optional).
 3. **Optional Neon Free Postgres:** only needed if `json-blob` concurrency is insufficient; set `DATABASE_URL` and run `npx drizzle-kit push` or apply `src/db/migrations/*.sql`.
-4. **No live generation verified:** without a configured provider, generation requests honestly return HTTP 503. Real CPU inference of one pinned checkpoint (Real-ESRGAN x4plus) was verified locally; SDXL/Qwen/BiRefNet require GPU weights.
+4. **Preview-before-production constraint:** Vercel forces a new project's first deployment to be Production; user approved production-first, and a Preview deployment from the `preview` branch is created/tested afterwards.
